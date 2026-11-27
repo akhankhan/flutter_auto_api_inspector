@@ -1238,6 +1238,42 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
         ),
         const SizedBox(height: 12),
         _SettingsCard(
+          title: 'SCREEN RESOLUTION & PREFETCH RULES',
+          palette: p,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Priority: 1) Per-request override (${config.screenExtraKey} / withScreen)  '
+                    '→  2) URL screenRules (${config.screenRules.length})  '
+                    '→  3) Active Route',
+                    style: TextStyle(fontSize: 12, color: p.textSecondary),
+                  ),
+                  if (config.screenRules.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 6),
+                    ...config.screenRules.entries.map(
+                      (entry) => Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          '• ${entry.key}  →  ${entry.value}',
+                          style: InspectorPalette.monoStyle.copyWith(
+                            fontSize: 11.5,
+                            color: p.purple,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _SettingsCard(
           title: 'SECURITY MASKING RULES',
           palette: p,
           children: <Widget>[

@@ -15,6 +15,7 @@ export 'src/interceptors/http_interceptor.dart';
 // Tracking
 export 'src/tracking/navigator_observer.dart';
 export 'src/tracking/route_context.dart';
+export 'src/tracking/screen_resolver.dart';
 export 'src/tracking/screen_tracker.dart';
 
 // Models

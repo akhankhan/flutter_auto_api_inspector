@@ -102,7 +102,39 @@ final managedDio = ApiInspector.createDio(
 );
 ```
 
-### 5. Optional: Tabs, Nested Navigators & GoRouter
+### 5. Prefetched / Pre-loaded APIs (3-Level Screen Priority)
+
+When `HomeScreen` prefetches data for `ProfileScreen` or `OrdersScreen`, the inspector resolves the owning screen using a deterministic 3-level priority chain and displays a **`Prefetched from HomeScreen`** badge:
+
+1. **Priority 1 — Per-request override** (100% accurate, works for shared endpoints):
+   ```dart
+   // With Dio:
+   await dio.get(
+     '/api/profile',
+     options: ApiInspector.screenOptions('ProfileScreen'),
+     // or: Options(extra: {'inspector_screen': 'ProfileScreen'})
+   );
+
+   // With package:http, Dio, or dart:io (Zone-scoped):
+   await ApiInspector.withScreen(
+     'ProfileScreen',
+     () => httpClient.get(Uri.parse('https://api.example.com/api/profile')),
+   );
+   ```
+2. **Priority 2 — URL-to-Screen rules** (automatic zero-repetition mapping):
+   ```dart
+   ApiInspector.initialize(
+     config: const ApiInspectorConfig(
+       screenRules: {
+         '/api/profile': 'ProfileScreen',
+         '/api/orders/*/items': 'OrderDetailScreen',
+       },
+     ),
+   );
+   ```
+3. **Priority 3 (Default) — Active Route** from `ApiInspector.navigatorObserver` / `ApiInspector.setCurrentScreen()`.
+
+### 6. Optional: Tabs, Nested Navigators & GoRouter
 
 ```dart
 // For BottomNavigationBar / IndexedStack tabs:

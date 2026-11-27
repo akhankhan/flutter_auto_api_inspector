@@ -205,6 +205,23 @@ class InspectorRequestTile extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (event.isPrefetched)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: p.teal.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'Prefetched from ${event.triggeredFromScreen}',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: p.teal,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
                 Text(
                   event.error != null
                       ? event.error!.category.label

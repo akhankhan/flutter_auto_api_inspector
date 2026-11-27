@@ -171,5 +171,45 @@ void main() {
 
       expect(find.text('Restore Inspector (1)'), findsOneWidget);
     });
+
+    testWidgets(
+        'displays Prefetched from origin badge in request list and details',
+        (WidgetTester tester) async {
+      ApiInspector.initialize(
+        config: const ApiInspectorConfig(
+          enabled: true,
+          showConsoleLogs: false,
+          captureAppConsoleLogs: false,
+          screenRules: <String, String>{'/api/profile': 'ProfileScreen'},
+        ),
+      );
+
+      ApiInspector.setCurrentScreen('HomeScreen');
+      final id = ApiInspector.eventManager.recordRequestStart(
+        url: 'https://api.example.com/api/profile',
+        method: 'GET',
+      );
+      ApiInspector.eventManager.recordResponse(eventId: id, statusCode: 200);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          builder: ApiInspector.builder,
+          home: Scaffold(body: Text('Host App')),
+        ),
+      );
+
+      await tester.tap(find.text('API'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Requests'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('ProfileScreen'), findsOneWidget);
+      expect(find.text('Prefetched from HomeScreen'), findsOneWidget);
+
+      await tester.tap(find.text('/api/profile'));
+      await tester.pumpAndSettle();
+      expect(find.text('Triggered From'), findsOneWidget);
+      expect(find.text('URL screen rule'), findsOneWidget);
+    });
   });
 }

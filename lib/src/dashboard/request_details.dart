@@ -151,6 +151,13 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
                     color: p.purple,
                     palette: p,
                   ),
+                  if (event.isPrefetched)
+                    _MetaChip(
+                      icon: Icons.bolt,
+                      text: 'Prefetched from ${event.triggeredFromScreen}',
+                      color: p.teal,
+                      palette: p,
+                    ),
                   _MetaChip(
                     icon: Icons.http,
                     text: event.request.clientType,
@@ -320,6 +327,15 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
           rows: <MapEntry<String, String>>[
             MapEntry<String, String>('Request ID', event.id),
             MapEntry<String, String>('Screen Name', event.screenName),
+            if (event.isPrefetched)
+              MapEntry<String, String>(
+                'Triggered From',
+                '${event.triggeredFromScreen} (Prefetched)',
+              ),
+            MapEntry<String, String>(
+              'Screen Resolution',
+              event.screenSource.label,
+            ),
             if (event.routePath != null)
               MapEntry<String, String>('Route Path', event.routePath!),
             MapEntry<String, String>('Method', event.method),

@@ -13,8 +13,34 @@ enum ApiEventStatus {
   cancelled,
 }
 
+/// Indicates how [ApiEvent.screenName] was determined via the 3-level
+/// screen resolution priority chain.
+enum ScreenResolutionSource {
+  /// Priority 1: Explicit per-request tag (Dio `extra` or `ApiInspector.withScreen`).
+  requestOverride,
+
+  /// Priority 2: Automatic URL-to-Screen mapping (`screenRules` or `screenResolver`).
+  urlRule,
+
+  /// Priority 3: Active Flutter route captured from `NavigatorObserver` / `setCurrentScreen`.
+  activeRoute,
+}
+
+extension ScreenResolutionSourceX on ScreenResolutionSource {
+  String get label {
+    switch (this) {
+      case ScreenResolutionSource.requestOverride:
+        return 'Per-request override';
+      case ScreenResolutionSource.urlRule:
+        return 'URL screen rule';
+      case ScreenResolutionSource.activeRoute:
+        return 'Active route';
+    }
+  }
+}
+
 /// Complete record representing one API call lifecycle (request + response/error)
-/// correlated by a unique [id] and bound to the originating [screenName].
+/// correlated by a unique [id] and bound to its owning [screenName].
 @immutable
 class ApiEvent {
   const ApiEvent({
@@ -23,6 +49,8 @@ class ApiEvent {
     required this.request,
     required this.timestamp,
     required this.status,
+    this.triggeredFromScreen,
+    this.screenSource = ScreenResolutionSource.activeRoute,
     this.routePath,
     this.response,
     this.error,
@@ -32,8 +60,15 @@ class ApiEvent {
   /// Unique identifier generated when the request starts.
   final String id;
 
-  /// Flutter screen name captured at request START time.
+  /// Resolved owning Flutter screen name (Priority: Override -> URL Rule -> Active Route).
   final String screenName;
+
+  /// Actual active Flutter screen at the exact moment this call was fired.
+  /// Differs from [screenName] when the request was prefetched from another screen.
+  final String? triggeredFromScreen;
+
+  /// How [screenName] was resolved.
+  final ScreenResolutionSource screenSource;
 
   /// Raw route path if available (e.g. `/orders/42`).
   final String? routePath;
@@ -73,6 +108,13 @@ class ApiEvent {
   bool get isError => status == ApiEventStatus.error;
   bool get isCancelled => status == ApiEventStatus.cancelled;
 
+  /// True when this request was triggered on a different screen than its owner
+  /// [screenName] (e.g. prefetching Profile data while on HomeScreen).
+  bool get isPrefetched =>
+      triggeredFromScreen != null &&
+      triggeredFromScreen!.isNotEmpty &&
+      triggeredFromScreen != screenName;
+
   /// Returns true when the completed request exceeded [threshold].
   bool isSlow(Duration threshold) {
     final d = duration;
@@ -85,6 +127,8 @@ class ApiEvent {
   ApiEvent copyWith({
     String? id,
     String? screenName,
+    String? triggeredFromScreen,
+    ScreenResolutionSource? screenSource,
     String? routePath,
     ApiRequestData? request,
     ApiResponseData? response,
@@ -96,6 +140,8 @@ class ApiEvent {
     return ApiEvent(
       id: id ?? this.id,
       screenName: screenName ?? this.screenName,
+      triggeredFromScreen: triggeredFromScreen ?? this.triggeredFromScreen,
+      screenSource: screenSource ?? this.screenSource,
       routePath: routePath ?? this.routePath,
       request: request ?? this.request,
       response: response ?? this.response,
@@ -109,6 +155,10 @@ class ApiEvent {
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
         'screenName': screenName,
+        if (triggeredFromScreen != null)
+          'triggeredFromScreen': triggeredFromScreen,
+        'isPrefetched': isPrefetched,
+        'screenSource': screenSource.name,
         if (routePath != null) 'routePath': routePath,
         'status': status.name,
         'timestamp': timestamp.toIso8601String(),

@@ -27,8 +27,11 @@ class LogFormatter {
     final dim = c ? _dim : '';
     final reset = c ? _reset : '';
 
+    final prefetchInfo = event.isPrefetched
+        ? ' [Prefetched from ${event.triggeredFromScreen}]'
+        : '';
     buffer.writeln(
-      '$accent[API INSPECTOR]$reset Screen: ${event.screenName} '
+      '$accent[API INSPECTOR]$reset Screen: ${event.screenName}$prefetchInfo '
       '$dim(${event.id} • ${event.request.clientType})$reset',
     );
 
@@ -71,8 +74,11 @@ class LogFormatter {
                     ? _yellow
                     : _green;
 
+    final prefetchInfo = event.isPrefetched
+        ? ' [Prefetched from ${event.triggeredFromScreen}]'
+        : '';
     buffer.writeln(
-      '$statusColor[API INSPECTOR]$reset Screen: ${event.screenName} '
+      '$statusColor[API INSPECTOR]$reset Screen: ${event.screenName}$prefetchInfo '
       '$dim(${event.id})$reset',
     );
     if (config.showRequest) {

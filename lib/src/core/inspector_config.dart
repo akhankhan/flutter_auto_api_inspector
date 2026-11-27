@@ -4,6 +4,14 @@ import 'package:flutter/widgets.dart';
 /// Custom callback to derive a clean screen name from a Flutter [Route].
 typedef RouteNameExtractor = String? Function(Route<dynamic> route);
 
+/// Custom callback to determine the owning screen name for a request based on
+/// its [url], HTTP [method], and the currently active [activeScreen].
+typedef ScreenNameResolver = String? Function(
+  String url,
+  String method,
+  String activeScreen,
+);
+
 /// Centralized configuration for [ApiInspector].
 @immutable
 class ApiInspectorConfig {
@@ -34,10 +42,16 @@ class ApiInspectorConfig {
     this.maskPlaceholder = '***MASKED***',
     this.defaultScreenName = 'UnknownScreen',
     this.routeNameExtractor,
+    this.screenRules = const <String, String>{},
+    this.screenResolver,
+    this.screenExtraKey = defaultScreenExtraKey,
     this.darkMode = true,
   })  : assert(maxRequests > 0, 'maxRequests must be greater than 0'),
         assert(maxConsoleLogs > 0, 'maxConsoleLogs must be greater than 0'),
         assert(maxBodyBytes > 0, 'maxBodyBytes must be greater than 0');
+
+  /// Default Dio `RequestOptions.extra` key used for per-request screen tags.
+  static const String defaultScreenExtraKey = 'inspector_screen';
 
   /// Default HTTP header names automatically masked for security.
   static const List<String> defaultSensitiveHeaders = <String>[
@@ -155,6 +169,23 @@ class ApiInspectorConfig {
   /// (useful for `GoRouter`, `AutoRoute`, or custom page builders).
   final RouteNameExtractor? routeNameExtractor;
 
+  /// URL-to-Screen mapping rules for automatically grouping prefetched or
+  /// background API calls under their owning screen.
+  ///
+  /// Supports path/URL substrings (e.g. `'/api/profile': 'ProfileScreen'`),
+  /// simple `*` wildcards (e.g. `'/api/orders/*/items': 'OrderDetailScreen'`),
+  /// or regular expressions prefixed with `regex:` (e.g. `'regex:^/api/v\\d+/cart'`).
+  /// When multiple rules match, the most specific (longest) pattern wins.
+  final Map<String, String> screenRules;
+
+  /// Optional programmatic callback evaluated after per-request overrides and
+  /// before [screenRules] to resolve an owning screen name dynamically.
+  final ScreenNameResolver? screenResolver;
+
+  /// Key inspected inside Dio `RequestOptions.extra` for per-request screen
+  /// overrides (defaults to `'inspector_screen'`).
+  final String screenExtraKey;
+
   /// Default visual theme of the In-App Inspector UI (`true` = dark developer theme).
   final bool darkMode;
 
@@ -185,6 +216,9 @@ class ApiInspectorConfig {
     String? maskPlaceholder,
     String? defaultScreenName,
     RouteNameExtractor? routeNameExtractor,
+    Map<String, String>? screenRules,
+    ScreenNameResolver? screenResolver,
+    String? screenExtraKey,
     bool? darkMode,
   }) {
     return ApiInspectorConfig(
@@ -216,6 +250,9 @@ class ApiInspectorConfig {
       maskPlaceholder: maskPlaceholder ?? this.maskPlaceholder,
       defaultScreenName: defaultScreenName ?? this.defaultScreenName,
       routeNameExtractor: routeNameExtractor ?? this.routeNameExtractor,
+      screenRules: screenRules ?? this.screenRules,
+      screenResolver: screenResolver ?? this.screenResolver,
+      screenExtraKey: screenExtraKey ?? this.screenExtraKey,
       darkMode: darkMode ?? this.darkMode,
     );
   }

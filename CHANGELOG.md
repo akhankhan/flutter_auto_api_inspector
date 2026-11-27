@@ -1,3 +1,15 @@
+## 1.1.0
+
+- **Smart Prefetch & 3-Level Screen Resolution**:
+  - **Priority 1 — Per-Request Screen Override**: Tag prefetched or shared API calls via Dio `Options(extra: {'inspector_screen': 'ProfileScreen'})`, `ApiInspector.screenOptions('ProfileScreen')`, or `ApiInspector.withScreen('ProfileScreen', () => ...)` (works across Dio, `package:http`, and `dart:io`, including async/await).
+  - **Priority 2 — Declarative URL-to-Screen Rules**: Configure `screenRules` (substring, `*` wildcard, or `regex:` patterns where the most specific match wins) or a custom `screenResolver` callback in `ApiInspectorConfig` to automatically group prefetched/background API calls under their owning screen.
+  - **Priority 3 — Active Route (Default)**: Automatic tracking via `ApiInspector.navigatorObserver` / `setCurrentScreen`.
+- **Prefetch Origin Visibility**:
+  - `ApiEvent` now records `triggeredFromScreen`, `screenSource`, and `isPrefetched` (included in JSON exports too).
+  - Console logs, Request List tiles, and Request Details now highlight prefetched calls with a **`Prefetched from <Screen>`** badge.
+  - Settings tab displays active screen resolution rules and priority order.
+- **UI Fix**: Minimized restore pill now reactively updates live request and error counts as new calls arrive while minimized.
+
 ## 1.0.0
 
 - Initial release of `flutter_auto_api_inspector`.

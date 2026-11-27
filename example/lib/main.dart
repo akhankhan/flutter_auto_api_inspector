@@ -27,6 +27,10 @@ void main() {
       showFloatingButton: true,
       maxRequests: 500,
       slowRequestThreshold: Duration(milliseconds: 900),
+      // Priority 2 automatic URL-to-Screen mapping for prefetched APIs:
+      screenRules: <String, String>{
+        '/api/profile': 'ProfileScreen',
+      },
     ),
   );
 
@@ -143,6 +147,27 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() => _status = 'Emitted 3 logs -> open Inspector > Console tab!');
   }
 
+  Future<void> _prefetchProfileAndOrdersFromHome() async {
+    setState(
+      () => _status =
+          'Prefetching Profile (URL rule) & Orders (per-request override) from HomeScreen...',
+    );
+    await Future.wait<void>(<Future<void>>[
+      // Priority 2: Automatically routed to ProfileScreen via config.screenRules!
+      DemoApiService.instance.dio.get<dynamic>('/api/profile'),
+      // Priority 1: Explicitly routed to OrdersScreen via per-request override!
+      DemoApiService.instance.dio.get<dynamic>(
+        '/api/orders',
+        options: ApiInspector.screenOptions('OrdersScreen'),
+      ),
+    ]);
+    if (!mounted) return;
+    setState(
+      () => _status =
+          'Prefetched 2 APIs! Open Inspector > Screens to see them under ProfileScreen & OrdersScreen with "Prefetched from HomeScreen" badge.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -186,6 +211,13 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: _runHomeDashboardApis,
             icon: const Icon(Icons.cloud_download_outlined),
             label: const Text('Fetch Home + Categories (Dio GET 200)'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: _prefetchProfileAndOrdersFromHome,
+            icon: const Icon(Icons.bolt),
+            label:
+                const Text('Prefetch Profile & Orders (Smart Screen Mapping)'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(

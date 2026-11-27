@@ -12,6 +12,7 @@ import '../services/api_event_manager.dart';
 import '../services/performance_monitor.dart';
 import '../services/request_storage.dart';
 import '../tracking/navigator_observer.dart';
+import '../tracking/screen_resolver.dart';
 import '../tracking/screen_tracker.dart';
 import 'inspector_config.dart';
 import 'inspector_controller.dart';
@@ -151,6 +152,43 @@ class ApiInspector {
       routePath: routePath,
     );
     _ensureRuntime.consoleLogger.logNavigation(screenName, routePath);
+  }
+
+  /// Priority 1 per-request screen override helper working across **Dio**,
+  /// **`package:http`**, and **`dart:io`** calls (including async/await).
+  ///
+  /// Ideal when prefetching another screen's data (e.g. loading Profile data
+  /// from HomeScreen) so the Inspector groups it under `ProfileScreen` with a
+  /// `Prefetched from HomeScreen` badge:
+  ///
+  /// ```dart
+  /// await ApiInspector.withScreen(
+  ///   'ProfileScreen',
+  ///   () => dio.get('/api/profile'),
+  /// );
+  /// ```
+  static R withScreen<R>(String screenName, R Function() body) {
+    return ScreenResolver.runWithScreen<R>(screenName, body);
+  }
+
+  /// Returns a Dio `extra` map tagging a single request with its owning
+  /// [screenName] (Priority 1 override).
+  ///
+  /// ```dart
+  /// dio.get('/api/profile', options: Options(extra: ApiInspector.screenExtra('ProfileScreen')));
+  /// ```
+  static Map<String, dynamic> screenExtra(String screenName) {
+    return <String, dynamic>{config.screenExtraKey: screenName};
+  }
+
+  /// Convenience helper returning Dio [Options] pre-tagged with [screenName]
+  /// (Priority 1 override).
+  static Options screenOptions(String screenName, {Options? base}) {
+    final mergedExtra = <String, dynamic>{
+      if (base?.extra != null) ...base!.extra!,
+      config.screenExtraKey: screenName,
+    };
+    return (base ?? Options()).copyWith(extra: mergedExtra);
   }
 
   /// Mode A — Attaches the API Inspector interceptor to an existing [Dio]

@@ -53,6 +53,11 @@ class ApiInspectorDioInterceptor extends Interceptor {
         capturedBody = '<Streamed request body>';
       }
 
+      final extraKey = _eventManager.config.screenExtraKey;
+      final rawScreenOverride = options.extra[extraKey];
+      final screenOverride =
+          rawScreenOverride is String ? rawScreenOverride : null;
+
       final eventId = _eventManager.recordRequestStart(
         url: options.uri.toString(),
         method: options.method,
@@ -63,6 +68,7 @@ class ApiInspectorDioInterceptor extends Interceptor {
         isMultipart: isMultipart,
         files: files,
         clientType: 'dio',
+        screenNameOverride: screenOverride,
       );
 
       if (eventId != null) {

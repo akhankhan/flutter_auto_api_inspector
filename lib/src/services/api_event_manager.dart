@@ -8,6 +8,7 @@ import '../models/api_error.dart';
 import '../models/api_event.dart';
 import '../models/api_request.dart';
 import '../models/api_response.dart';
+import '../tracking/screen_resolver.dart';
 import '../tracking/screen_tracker.dart';
 import '../utils/platform_utils.dart';
 import 'performance_monitor.dart';
@@ -95,10 +96,15 @@ class ApiEventManager {
 
       final routeContext =
           _config.enableScreenTracking ? screenTracker.captureContext() : null;
-      final resolvedScreen =
-          (screenNameOverride != null && screenNameOverride.trim().isNotEmpty)
-              ? screenNameOverride.trim()
-              : (routeContext?.screenName ?? _config.defaultScreenName);
+      final activeScreen =
+          routeContext?.screenName ?? _config.defaultScreenName;
+      final resolution = ScreenResolver.resolve(
+        config: _config,
+        url: url,
+        method: method,
+        activeScreen: activeScreen,
+        explicitOverride: screenNameOverride,
+      );
 
       final maskedUrl = _filter.maskUrl(url);
       final parsedUri = Uri.tryParse(maskedUrl);
@@ -140,7 +146,9 @@ class ApiEventManager {
 
       final event = ApiEvent(
         id: id,
-        screenName: resolvedScreen,
+        screenName: resolution.screenName,
+        triggeredFromScreen: resolution.triggeredFromScreen,
+        screenSource: resolution.source,
         routePath: routeContext?.routePath,
         request: requestData,
         timestamp: startedAt,
