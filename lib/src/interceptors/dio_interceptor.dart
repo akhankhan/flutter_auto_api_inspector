@@ -1,0 +1,204 @@
+import 'package:dio/dio.dart';
+
+import '../models/api_error.dart';
+import '../models/api_request.dart';
+import '../services/api_event_manager.dart';
+import '../utils/json_formatter.dart';
+
+/// Dio [Interceptor] that automatically captures outgoing requests, responses,
+/// multipart upload metadata, errors, and execution durations without modifying
+/// the underlying API traffic.
+class ApiInspectorDioInterceptor extends Interceptor {
+  ApiInspectorDioInterceptor(this._eventManager);
+
+  static const String _eventIdExtraKey = '__flutter_auto_api_inspector_id__';
+
+  final ApiEventManager _eventManager;
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    try {
+      dynamic capturedBody = options.data;
+      var isMultipart = false;
+      var files = const <MultipartFileMetadata>[];
+
+      if (options.data is FormData) {
+        final formData = options.data as FormData;
+        isMultipart = true;
+        final fieldsMap = <String, dynamic>{};
+        for (final field in formData.fields) {
+          if (fieldsMap.containsKey(field.key)) {
+            final existing = fieldsMap[field.key];
+            if (existing is List) {
+              existing.add(field.value);
+            } else {
+              fieldsMap[field.key] = <dynamic>[existing, field.value];
+            }
+          } else {
+            fieldsMap[field.key] = field.value;
+          }
+        }
+        files = formData.files
+            .map(
+              (entry) => MultipartFileMetadata(
+                fieldName: entry.key,
+                filename: entry.value.filename,
+                contentType: entry.value.contentType?.toString(),
+                length: entry.value.length,
+              ),
+            )
+            .toList(growable: false);
+        capturedBody = fieldsMap;
+      } else if (options.data is Stream) {
+        capturedBody = '<Streamed request body>';
+      }
+
+      final eventId = _eventManager.recordRequestStart(
+        url: options.uri.toString(),
+        method: options.method,
+        headers: Map<String, dynamic>.from(options.headers),
+        queryParameters: Map<String, dynamic>.from(options.queryParameters),
+        body: capturedBody,
+        contentType: options.contentType,
+        isMultipart: isMultipart,
+        files: files,
+        clientType: 'dio',
+      );
+
+      if (eventId != null) {
+        options.extra[_eventIdExtraKey] = eventId;
+      }
+    } catch (_) {
+      // Never interfere with the original request.
+    }
+
+    handler.next(options);
+  }
+
+  @override
+  void onResponse(
+    Response<dynamic> response,
+    ResponseInterceptorHandler handler,
+  ) {
+    try {
+      final eventId =
+          response.requestOptions.extra[_eventIdExtraKey] as String?;
+      final isStream =
+          response.requestOptions.responseType == ResponseType.stream ||
+              response.data is ResponseBody;
+
+      final headersMap = _flattenHeaders(response.headers);
+      final contentLengthHeader =
+          response.headers.value(Headers.contentLengthHeader);
+      final declaredBytes = contentLengthHeader != null
+          ? int.tryParse(contentLengthHeader)
+          : null;
+
+      _eventManager.recordResponse(
+        eventId: eventId,
+        statusCode: response.statusCode,
+        statusMessage: response.statusMessage,
+        headers: headersMap,
+        body: isStream ? null : response.data,
+        contentType: response.headers.value(Headers.contentTypeHeader),
+        sizeBytes: declaredBytes ??
+            (isStream ? null : JsonFormatter.estimateByteSize(response.data)),
+        isStream: isStream,
+      );
+    } catch (_) {
+      // Never interfere with the original response.
+    }
+
+    handler.next(response);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    try {
+      final eventId = err.requestOptions.extra[_eventIdExtraKey] as String?;
+      final response = err.response;
+      final isStream = err.requestOptions.responseType == ResponseType.stream ||
+          response?.data is ResponseBody;
+
+      final category = _mapDioErrorCategory(err);
+      final isCancelled = err.type == DioExceptionType.cancel;
+
+      _eventManager.recordError(
+        eventId: eventId,
+        error: err.error ?? err,
+        stackTrace: err.stackTrace,
+        category: category,
+        message: _buildErrorMessage(err),
+        statusCode: response?.statusCode,
+        statusMessage: response?.statusMessage,
+        responseHeaders:
+            response != null ? _flattenHeaders(response.headers) : null,
+        responseBody: isStream ? null : response?.data,
+        responseSizeBytes:
+            isStream ? null : JsonFormatter.estimateByteSize(response?.data),
+        isCancelled: isCancelled,
+      );
+    } catch (_) {
+      // Never interfere with original error propagation.
+    }
+
+    handler.next(err);
+  }
+
+  static Map<String, dynamic> _flattenHeaders(Headers headers) {
+    final map = <String, dynamic>{};
+    headers.forEach((name, values) {
+      map[name] = values.length == 1 ? values.first : List<String>.from(values);
+    });
+    return map;
+  }
+
+  static ApiErrorCategory _mapDioErrorCategory(DioException err) {
+    switch (err.type) {
+      case DioExceptionType.connectionTimeout:
+        return ApiErrorCategory.connectionTimeout;
+      case DioExceptionType.sendTimeout:
+        return ApiErrorCategory.sendTimeout;
+      case DioExceptionType.receiveTimeout:
+        return ApiErrorCategory.receiveTimeout;
+      case DioExceptionType.badCertificate:
+        return ApiErrorCategory.sslError;
+      case DioExceptionType.cancel:
+        return ApiErrorCategory.cancelled;
+      case DioExceptionType.badResponse:
+        final status = err.response?.statusCode;
+        if (status != null) {
+          return ApiErrorData.classifyStatusCode(status);
+        }
+        return ApiErrorCategory.unknown;
+      case DioExceptionType.connectionError:
+        final inner = err.error ?? err;
+        final classified = ApiErrorData.classifyException(inner, err.message);
+        return classified == ApiErrorCategory.unknown
+            ? ApiErrorCategory.networkUnavailable
+            : classified;
+      case DioExceptionType.unknown:
+        return ApiErrorData.classifyException(err.error ?? err, err.message);
+      default:
+        if (err.type.name.toLowerCase().contains('timeout')) {
+          return ApiErrorCategory.receiveTimeout;
+        }
+        return ApiErrorData.classifyException(err.error ?? err, err.message);
+    }
+  }
+
+  static String _buildErrorMessage(DioException err) {
+    final status = err.response?.statusCode;
+    final statusMsg = err.response?.statusMessage;
+    if (status != null && statusMsg != null && statusMsg.isNotEmpty) {
+      return 'HTTP $status $statusMsg';
+    }
+    if (err.message != null && err.message!.trim().isNotEmpty) {
+      return err.message!.trim();
+    }
+    if (err.error != null) {
+      return err.error.toString();
+    }
+    return err.toString();
+  }
+}

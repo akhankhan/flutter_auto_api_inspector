@@ -1,0 +1,359 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import '../core/inspector_config.dart';
+import '../logger/console_logger.dart';
+import '../models/api_error.dart';
+import '../models/api_event.dart';
+import '../models/api_request.dart';
+import '../models/api_response.dart';
+import '../tracking/screen_tracker.dart';
+import '../utils/platform_utils.dart';
+import 'performance_monitor.dart';
+import 'request_storage.dart';
+import 'sensitive_data_filter.dart';
+
+/// Central coordinator for API event lifecycle:
+/// Request Started -> Capture Screen Context -> Pending -> Response/Error ->
+/// Update Same Event -> Log & Notify Dashboard.
+///
+/// Every public method is defensively guarded so inspector issues can never
+/// break or modify host application network requests.
+class ApiEventManager {
+  ApiEventManager({
+    required ApiInspectorConfig config,
+    required this.screenTracker,
+    required this.storage,
+    required this.consoleLogger,
+  })  : _config = config,
+        _filter = SensitiveDataFilter(config);
+
+  ApiInspectorConfig _config;
+  SensitiveDataFilter _filter;
+
+  final ScreenTracker screenTracker;
+  final RequestStorage storage;
+  final ConsoleLogger consoleLogger;
+
+  /// Reactive pause switch allowing developers to temporarily stop capturing
+  /// new requests while inspecting existing history.
+  final ValueNotifier<bool> isPausedNotifier = ValueNotifier<bool>(false);
+
+  int _requestSequence = 0;
+
+  ApiInspectorConfig get config => _config;
+  SensitiveDataFilter get filter => _filter;
+  bool get isPaused => isPausedNotifier.value;
+  bool get isCapturing => _config.enabled && !isPausedNotifier.value;
+
+  /// Updates active configuration dynamically.
+  void updateConfig(ApiInspectorConfig config) {
+    _config = config;
+    _filter = SensitiveDataFilter(config);
+    screenTracker.setDefaultScreenName(config.defaultScreenName);
+    storage.updateLimits(
+      maxRequests: config.maxRequests,
+      maxConsoleLogs: config.maxConsoleLogs,
+    );
+  }
+
+  void pause() {
+    isPausedNotifier.value = true;
+  }
+
+  void resume() {
+    isPausedNotifier.value = false;
+  }
+
+  void togglePause() {
+    isPausedNotifier.value = !isPausedNotifier.value;
+  }
+
+  /// Records the start of an API request, capturing the active screen context
+  /// immediately and returning a unique event ID used to correlate the response.
+  String? recordRequestStart({
+    required String url,
+    required String method,
+    Map<dynamic, dynamic>? headers,
+    Map<dynamic, dynamic>? queryParameters,
+    dynamic body,
+    String? contentType,
+    int? sizeBytes,
+    bool isMultipart = false,
+    List<MultipartFileMetadata> files = const <MultipartFileMetadata>[],
+    String clientType = 'unknown',
+    String? screenNameOverride,
+    DateTime? timestamp,
+  }) {
+    if (!isCapturing) return null;
+
+    try {
+      _requestSequence++;
+      final id = 'req_$_requestSequence';
+      final startedAt = timestamp ?? DateTime.now();
+
+      final routeContext =
+          _config.enableScreenTracking ? screenTracker.captureContext() : null;
+      final resolvedScreen =
+          (screenNameOverride != null && screenNameOverride.trim().isNotEmpty)
+              ? screenNameOverride.trim()
+              : (routeContext?.screenName ?? _config.defaultScreenName);
+
+      final maskedUrl = _filter.maskUrl(url);
+      final parsedUri = Uri.tryParse(maskedUrl);
+
+      final mergedQuery = <String, dynamic>{
+        if (parsedUri != null) ...parsedUri.queryParameters,
+        if (queryParameters != null)
+          ...queryParameters.map((k, v) => MapEntry(k.toString(), v)),
+      };
+
+      final maskedHeaders = _config.captureHeaders
+          ? _filter.maskHeaders(headers)
+          : const <String, dynamic>{};
+      final maskedQuery = _filter.maskQueryParameters(mergedQuery);
+
+      final BodySanitizationResult bodyResult = _config.showRequestBody
+          ? _filter.sanitizeBody(body, knownSizeBytes: sizeBytes)
+          : const BodySanitizationResult(
+              body: null,
+              sizeBytes: null,
+              isTruncated: false,
+            );
+
+      final requestData = ApiRequestData(
+        url: maskedUrl,
+        method: method.trim().toUpperCase(),
+        uri: parsedUri,
+        headers: maskedHeaders,
+        queryParameters: maskedQuery,
+        body: bodyResult.body,
+        contentType: contentType ?? _findHeader(maskedHeaders, 'content-type'),
+        sizeBytes: bodyResult.sizeBytes ?? sizeBytes,
+        isMultipart: isMultipart,
+        files: files,
+        isTruncated: bodyResult.isTruncated,
+        clientType: clientType,
+        timestamp: startedAt,
+      );
+
+      final event = ApiEvent(
+        id: id,
+        screenName: resolvedScreen,
+        routePath: routeContext?.routePath,
+        request: requestData,
+        timestamp: startedAt,
+        status: ApiEventStatus.pending,
+      );
+
+      storage.upsertEvent(event);
+      consoleLogger.logRequest(event);
+      return id;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Updates an in-flight event with its received HTTP response.
+  /// Non-2xx status codes (`>= 400`) are automatically classified as HTTP errors
+  /// while preserving the response payload.
+  void recordResponse({
+    required String? eventId,
+    int? statusCode,
+    String? statusMessage,
+    Map<dynamic, dynamic>? headers,
+    dynamic body,
+    String? contentType,
+    int? sizeBytes,
+    bool isStream = false,
+    DateTime? receivedAt,
+  }) {
+    if (eventId == null || !_config.enabled) return;
+
+    try {
+      final existing = storage.getEventById(eventId);
+      if (existing == null) return;
+
+      final completedAt = receivedAt ?? DateTime.now();
+      final duration = completedAt.difference(existing.timestamp);
+
+      final maskedHeaders = _config.captureHeaders
+          ? _filter.maskHeaders(headers)
+          : const <String, dynamic>{};
+
+      final BodySanitizationResult bodyResult;
+      if (!_config.showResponseBody) {
+        bodyResult = BodySanitizationResult(
+          body: null,
+          sizeBytes: sizeBytes,
+          isTruncated: false,
+        );
+      } else if (isStream && !_config.captureStreamBodies) {
+        bodyResult = BodySanitizationResult(
+          body: '<Streamed response: body capture disabled by default>',
+          sizeBytes: sizeBytes,
+          isTruncated: false,
+        );
+      } else {
+        bodyResult = _filter.sanitizeBody(body, knownSizeBytes: sizeBytes);
+      }
+
+      final responseData = ApiResponseData(
+        statusCode: statusCode,
+        statusMessage: statusMessage,
+        headers: maskedHeaders,
+        body: bodyResult.body,
+        contentType: contentType ?? _findHeader(maskedHeaders, 'content-type'),
+        sizeBytes: bodyResult.sizeBytes ?? sizeBytes,
+        isTruncated: bodyResult.isTruncated,
+        isStream: isStream,
+        receivedAt: completedAt,
+      );
+
+      final isHttpFailure = statusCode != null && statusCode >= 400;
+      final ApiErrorData? httpError = (isHttpFailure && _config.captureErrors)
+          ? ApiErrorData.fromStatusCode(
+              statusCode,
+              message: statusMessage,
+              timestamp: completedAt,
+            )
+          : null;
+
+      final updated = existing.copyWith(
+        response: responseData,
+        error: httpError,
+        duration: duration.isNegative ? Duration.zero : duration,
+        status: isHttpFailure ? ApiEventStatus.error : ApiEventStatus.success,
+      );
+
+      storage.upsertEvent(updated);
+      consoleLogger.logCompletion(updated);
+    } catch (_) {
+      // Never fail host app network calls.
+    }
+  }
+
+  /// Updates an in-flight event with an exception or HTTP error response.
+  void recordError({
+    required String? eventId,
+    required Object error,
+    StackTrace? stackTrace,
+    ApiErrorCategory? category,
+    String? message,
+    int? statusCode,
+    String? statusMessage,
+    Map<dynamic, dynamic>? responseHeaders,
+    dynamic responseBody,
+    int? responseSizeBytes,
+    bool isCancelled = false,
+    DateTime? failedAt,
+  }) {
+    if (eventId == null || !_config.enabled || !_config.captureErrors) return;
+
+    try {
+      final existing = storage.getEventById(eventId);
+      if (existing == null) return;
+
+      final errorTime = failedAt ?? DateTime.now();
+      final duration = errorTime.difference(existing.timestamp);
+
+      ApiResponseData? responseData = existing.response;
+      if (statusCode != null ||
+          responseBody != null ||
+          (responseHeaders != null && responseHeaders.isNotEmpty)) {
+        final maskedHeaders = _config.captureHeaders
+            ? _filter.maskHeaders(responseHeaders)
+            : const <String, dynamic>{};
+        final bodyResult = _config.showResponseBody
+            ? _filter.sanitizeBody(
+                responseBody,
+                knownSizeBytes: responseSizeBytes,
+              )
+            : BodySanitizationResult(
+                body: null,
+                sizeBytes: responseSizeBytes,
+                isTruncated: false,
+              );
+        responseData = ApiResponseData(
+          statusCode: statusCode,
+          statusMessage: statusMessage,
+          headers: maskedHeaders,
+          body: bodyResult.body,
+          contentType: _findHeader(maskedHeaders, 'content-type'),
+          sizeBytes: bodyResult.sizeBytes ?? responseSizeBytes,
+          isTruncated: bodyResult.isTruncated,
+          receivedAt: errorTime,
+        );
+      }
+
+      final apiError = ApiErrorData.fromException(
+        error,
+        stackTrace: stackTrace,
+        statusCode: statusCode,
+        category: isCancelled ? ApiErrorCategory.cancelled : category,
+        message: message,
+        timestamp: errorTime,
+      );
+
+      final updated = existing.copyWith(
+        response: responseData,
+        error: apiError,
+        duration: duration.isNegative ? Duration.zero : duration,
+        status: isCancelled || apiError.category == ApiErrorCategory.cancelled
+            ? ApiEventStatus.cancelled
+            : ApiEventStatus.error,
+      );
+
+      storage.upsertEvent(updated);
+      consoleLogger.logCompletion(updated);
+    } catch (_) {
+      // Never fail host app network calls.
+    }
+  }
+
+  /// Exports captured history as a pretty-printed, sensitive-data-masked JSON string.
+  String exportHistoryAsJson({bool includeConsoleLogs = false}) {
+    final events = storage.events;
+    final metrics = PerformanceMonitor.compute(
+      events,
+      slowThreshold: _config.slowRequestThreshold,
+    );
+
+    final rawPayload = <String, dynamic>{
+      'exportedAt': DateTime.now().toIso8601String(),
+      'platform': PlatformUtils.platformLabel,
+      'summary': <String, dynamic>{
+        'totalRequests': metrics.total,
+        'successful': metrics.success,
+        'failed': metrics.failed,
+        'cancelled': metrics.cancelled,
+        'pending': metrics.pending,
+        'slowRequests': metrics.slow,
+        'averageDurationMs': metrics.averageDuration?.inMilliseconds,
+      },
+      'events': events.map((e) => e.toJson()).toList(growable: false),
+      if (includeConsoleLogs)
+        'consoleLogs':
+            storage.consoleLogs.map((e) => e.toJson()).toList(growable: false),
+    };
+
+    final maskedPayload = _filter.maskExportPayload(rawPayload);
+    return const JsonEncoder.withIndent('  ').convert(maskedPayload);
+  }
+
+  /// Exports a single [ApiEvent] as masked JSON.
+  String exportEventAsJson(ApiEvent event) {
+    final maskedPayload = _filter.maskExportPayload(event.toJson());
+    return const JsonEncoder.withIndent('  ').convert(maskedPayload);
+  }
+
+  static String? _findHeader(Map<String, dynamic> headers, String lowerName) {
+    for (final entry in headers.entries) {
+      if (entry.key.toLowerCase() == lowerName) {
+        return entry.value?.toString();
+      }
+    }
+    return null;
+  }
+}

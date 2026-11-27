@@ -1,0 +1,24 @@
+name: flutter_auto_api_inspector_example
+description: "Demo application showcasing flutter_auto_api_inspector with multi-screen navigation, Dio, package:http, sensitive masking, and In-App Debug Console."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ">=3.4.0 <4.0.0"
+
+dependencies:
+  cupertino_icons: ^1.0.8
+  dio: ^5.7.0
+  flutter:
+    sdk: flutter
+  flutter_auto_api_inspector:
+    path: ../
+  http: ^1.2.2
+
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true

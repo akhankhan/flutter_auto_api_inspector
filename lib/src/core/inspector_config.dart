@@ -1,0 +1,222 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+
+/// Custom callback to derive a clean screen name from a Flutter [Route].
+typedef RouteNameExtractor = String? Function(Route<dynamic> route);
+
+/// Centralized configuration for [ApiInspector].
+@immutable
+class ApiInspectorConfig {
+  const ApiInspectorConfig({
+    this.enabled = kDebugMode,
+    this.showConsoleLogs = true,
+    this.captureAppConsoleLogs = true,
+    this.useColoredConsoleLogs = true,
+    this.showRequest = true,
+    this.showResponse = true,
+    this.showHeaders = false,
+    this.captureHeaders = true,
+    this.showRequestBody = true,
+    this.showResponseBody = true,
+    this.enableScreenTracking = true,
+    this.trackPopupRoutes = false,
+    this.enableDashboard = true,
+    this.showFloatingButton = true,
+    this.enableHttpOverrides = false,
+    this.maxRequests = 500,
+    this.maxConsoleLogs = 1000,
+    this.maxBodyBytes = 1024 * 1024,
+    this.slowRequestThreshold = const Duration(milliseconds: 1000),
+    this.captureErrors = true,
+    this.captureStreamBodies = false,
+    this.sensitiveHeaders = defaultSensitiveHeaders,
+    this.sensitiveKeys = defaultSensitiveKeys,
+    this.maskPlaceholder = '***MASKED***',
+    this.defaultScreenName = 'UnknownScreen',
+    this.routeNameExtractor,
+    this.darkMode = true,
+  })  : assert(maxRequests > 0, 'maxRequests must be greater than 0'),
+        assert(maxConsoleLogs > 0, 'maxConsoleLogs must be greater than 0'),
+        assert(maxBodyBytes > 0, 'maxBodyBytes must be greater than 0');
+
+  /// Default HTTP header names automatically masked for security.
+  static const List<String> defaultSensitiveHeaders = <String>[
+    'authorization',
+    'proxy-authorization',
+    'cookie',
+    'set-cookie',
+    'x-api-key',
+    'x-auth-token',
+  ];
+
+  /// Default JSON/query parameter keys automatically masked for security.
+  static const List<String> defaultSensitiveKeys = <String>[
+    'password',
+    'passwd',
+    'pwd',
+    'secret',
+    'token',
+    'access_token',
+    'refresh_token',
+    'id_token',
+    'api_key',
+    'apikey',
+    'credit_card',
+    'card_number',
+    'cvv',
+    'pin',
+  ];
+
+  /// Master switch for the inspector. Defaults to `kDebugMode` so release builds
+  /// remain disabled unless explicitly opted in (e.g. internal staging QA builds).
+  final bool enabled;
+
+  /// Prints structured API logs to the IDE Debug Console and In-App Console.
+  final bool showConsoleLogs;
+
+  /// Hooks `debugPrint` and `FlutterError.onError` so general app logs and
+  /// Flutter framework errors also appear inside the In-App Debug Console tab.
+  final bool captureAppConsoleLogs;
+
+  /// Adds ANSI color escape codes to IDE console logs.
+  final bool useColoredConsoleLogs;
+
+  /// Includes request lines in console output.
+  final bool showRequest;
+
+  /// Includes response lines in console output.
+  final bool showResponse;
+
+  /// Includes request/response headers in IDE console output (default `false`
+  /// to keep console output concise while still inspecting headers in the UI).
+  final bool showHeaders;
+
+  /// Captures request and response headers in stored events (masked).
+  final bool captureHeaders;
+
+  /// Captures and logs request bodies.
+  final bool showRequestBody;
+
+  /// Captures and logs response bodies.
+  final bool showResponseBody;
+
+  /// Enables automatic screen tracking via [ApiInspectorNavigatorObserver].
+  final bool enableScreenTracking;
+
+  /// Whether dialogs and bottom sheets (`PopupRoute`) update the active screen.
+  /// Defaults to `false` so dropdowns/tooltips do not overwrite screen names.
+  final bool trackPopupRoutes;
+
+  /// Enables the In-App API Inspector Dashboard.
+  final bool enableDashboard;
+
+  /// Shows the draggable floating debug trigger inside [ApiInspectorOverlay].
+  final bool showFloatingButton;
+
+  /// Installs a global `dart:io` `HttpOverrides` wrapper on mobile/desktop
+  /// platforms to automatically capture unattached `dart:io` / `http` calls.
+  /// Ignored cleanly on Flutter Web.
+  final bool enableHttpOverrides;
+
+  /// Maximum number of recent API events retained in memory (FIFO eviction).
+  final int maxRequests;
+
+  /// Maximum number of log entries retained in the In-App Debug Console.
+  final int maxConsoleLogs;
+
+  /// Maximum captured body size in bytes (default 1 MB). Payloads above this
+  /// limit are safely truncated without failing the request.
+  final int maxBodyBytes;
+
+  /// Requests whose total duration meets or exceeds this threshold are tagged
+  /// as slow requests.
+  final Duration slowRequestThreshold;
+
+  /// Captures failed requests and network exceptions.
+  final bool captureErrors;
+
+  /// Whether streamed/binary download responses capture full body bytes.
+  /// Defaults to `false` (metadata-only capture for large streams).
+  final bool captureStreamBodies;
+
+  /// Case-insensitive HTTP header names to mask before storage/logging/export.
+  final List<String> sensitiveHeaders;
+
+  /// Case-insensitive JSON and query parameter keys to mask recursively.
+  final List<String> sensitiveKeys;
+
+  /// Replacement text for masked sensitive values.
+  final String maskPlaceholder;
+
+  /// Fallback screen label when no route has been observed yet.
+  final String defaultScreenName;
+
+  /// Optional callback to customize screen names from Flutter [Route]s
+  /// (useful for `GoRouter`, `AutoRoute`, or custom page builders).
+  final RouteNameExtractor? routeNameExtractor;
+
+  /// Default visual theme of the In-App Inspector UI (`true` = dark developer theme).
+  final bool darkMode;
+
+  ApiInspectorConfig copyWith({
+    bool? enabled,
+    bool? showConsoleLogs,
+    bool? captureAppConsoleLogs,
+    bool? useColoredConsoleLogs,
+    bool? showRequest,
+    bool? showResponse,
+    bool? showHeaders,
+    bool? captureHeaders,
+    bool? showRequestBody,
+    bool? showResponseBody,
+    bool? enableScreenTracking,
+    bool? trackPopupRoutes,
+    bool? enableDashboard,
+    bool? showFloatingButton,
+    bool? enableHttpOverrides,
+    int? maxRequests,
+    int? maxConsoleLogs,
+    int? maxBodyBytes,
+    Duration? slowRequestThreshold,
+    bool? captureErrors,
+    bool? captureStreamBodies,
+    List<String>? sensitiveHeaders,
+    List<String>? sensitiveKeys,
+    String? maskPlaceholder,
+    String? defaultScreenName,
+    RouteNameExtractor? routeNameExtractor,
+    bool? darkMode,
+  }) {
+    return ApiInspectorConfig(
+      enabled: enabled ?? this.enabled,
+      showConsoleLogs: showConsoleLogs ?? this.showConsoleLogs,
+      captureAppConsoleLogs:
+          captureAppConsoleLogs ?? this.captureAppConsoleLogs,
+      useColoredConsoleLogs:
+          useColoredConsoleLogs ?? this.useColoredConsoleLogs,
+      showRequest: showRequest ?? this.showRequest,
+      showResponse: showResponse ?? this.showResponse,
+      showHeaders: showHeaders ?? this.showHeaders,
+      captureHeaders: captureHeaders ?? this.captureHeaders,
+      showRequestBody: showRequestBody ?? this.showRequestBody,
+      showResponseBody: showResponseBody ?? this.showResponseBody,
+      enableScreenTracking: enableScreenTracking ?? this.enableScreenTracking,
+      trackPopupRoutes: trackPopupRoutes ?? this.trackPopupRoutes,
+      enableDashboard: enableDashboard ?? this.enableDashboard,
+      showFloatingButton: showFloatingButton ?? this.showFloatingButton,
+      enableHttpOverrides: enableHttpOverrides ?? this.enableHttpOverrides,
+      maxRequests: maxRequests ?? this.maxRequests,
+      maxConsoleLogs: maxConsoleLogs ?? this.maxConsoleLogs,
+      maxBodyBytes: maxBodyBytes ?? this.maxBodyBytes,
+      slowRequestThreshold: slowRequestThreshold ?? this.slowRequestThreshold,
+      captureErrors: captureErrors ?? this.captureErrors,
+      captureStreamBodies: captureStreamBodies ?? this.captureStreamBodies,
+      sensitiveHeaders: sensitiveHeaders ?? this.sensitiveHeaders,
+      sensitiveKeys: sensitiveKeys ?? this.sensitiveKeys,
+      maskPlaceholder: maskPlaceholder ?? this.maskPlaceholder,
+      defaultScreenName: defaultScreenName ?? this.defaultScreenName,
+      routeNameExtractor: routeNameExtractor ?? this.routeNameExtractor,
+      darkMode: darkMode ?? this.darkMode,
+    );
+  }
+}
