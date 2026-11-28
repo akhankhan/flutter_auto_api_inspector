@@ -11,18 +11,30 @@
 `flutter_auto_api_inspector` is a lightweight, zero-jank Dart/Flutter network debugging toolkit that automatically monitors HTTP API requests, **groups them by the Flutter screen that triggered them** (including prefetched calls!), masks sensitive credentials, prints structured Debug Console logs, and provides a responsive **In-App API Inspector + Debug Console** across **Android, iOS, Web, and Desktop**.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/demo.gif" alt="Flutter Auto API Inspector Demo" width="100%" />
+  <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/mobile_emulators_demo.gif" alt="Android 17 Emulator and iPhone 17 Pro Simulator Live Walkthrough" width="100%" />
 </p>
 
 ---
 
-## Visual Tour
+## Mobile Visual Tour (Android 17 & iPhone 17 Pro)
+
+| Mobile Dashboard & Live KPIs | Screen Grouping + Prefetch Badge |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/mobile_dashboard.png" alt="Mobile Dashboard and KPIs on Android and iOS" width="100%" /> | <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/mobile_screens_prefetch.png" alt="Screen-Wise API Grouping and Prefetch Badges on Android and iOS" width="100%" /> |
+| **Virtualized JSON Tree & Token Masking** | **Live In-App Debug Console** |
+| <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/mobile_json_masked.png" alt="JSON Tree Viewer and Sensitive Masking on Android and iOS" width="100%" /> | <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/mobile_console.png" alt="In-App Debug Console on Android and iOS" width="100%" /> |
+
+---
+
+## Web & Desktop Side-Panel Tour
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/demo.gif" alt="Web and Desktop Side-Panel Walkthrough" width="100%" />
+</p>
 
 | Web & Desktop Side-Panel Dashboard | Screen-Wise API Grouping + Prefetch Badge |
 | :---: | :---: |
 | <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/web_side_panel.png" alt="Dashboard & Web Side Panel" width="100%" /> | <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/screens_grouping.png" alt="Screen-Wise API Grouping" width="100%" /> |
-| **Virtualized JSON Tree & Token Masking** | **Live In-App Debug Console** |
-| <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/json_tree_viewer.png" alt="JSON Tree Viewer & Sensitive Masking" width="100%" /> | <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/debug_console.png" alt="In-App Debug Console" width="100%" /> |
 
 ---
 

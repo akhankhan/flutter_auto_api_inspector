@@ -12,7 +12,7 @@ class OverlayController extends ChangeNotifier {
 
   /// Returns a valid clamped position within [bounds], defaulting to the
   /// bottom-right corner above navigation bars.
-  Offset resolvePosition(Size bounds, {Size buttonSize = const Size(92, 42)}) {
+  Offset resolvePosition(Size bounds, {Size buttonSize = const Size(124, 42)}) {
     final pos = _position ??
         Offset(
           (bounds.width - buttonSize.width - 14).clamp(10.0, bounds.width),
@@ -24,14 +24,14 @@ class OverlayController extends ChangeNotifier {
   void updatePosition(
     Offset delta,
     Size bounds, {
-    Size buttonSize = const Size(92, 42),
+    Size buttonSize = const Size(124, 42),
   }) {
     final current = resolvePosition(bounds, buttonSize: buttonSize);
     _position = _clamp(current + delta, bounds, buttonSize);
     notifyListeners();
   }
 
-  void snapToEdge(Size bounds, {Size buttonSize = const Size(92, 42)}) {
+  void snapToEdge(Size bounds, {Size buttonSize = const Size(124, 42)}) {
     final current = resolvePosition(bounds, buttonSize: buttonSize);
     final midX = bounds.width / 2;
     final snappedX = (current.dx + buttonSize.width / 2) < midX

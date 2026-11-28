@@ -1,6 +1,6 @@
 name: flutter_auto_api_inspector
 description: "Automatic network monitoring, screen-based API debugging, interactive JSON viewer, and in-app Debug Console for Flutter across Android, iOS, and Web."
-version: 1.1.2
+version: 1.1.3
 homepage: https://github.com/akhankhan/flutter_auto_api_inspector
 repository: https://github.com/akhankhan/flutter_auto_api_inspector
 issue_tracker: https://github.com/akhankhan/flutter_auto_api_inspector/issues
@@ -13,16 +13,18 @@ topics:
   - http
 
 screenshots:
-  - description: "Interactive walkthrough of Flutter Auto API Inspector across Dashboard, Screens, JSON Tree, and Console."
+  - description: "Live Android 17 Emulator & iPhone 17 Pro Simulator walkthrough of Flutter Auto API Inspector."
+    path: doc/screenshots/mobile_emulators_demo.gif
+  - description: "Mobile Inspector Dashboard with live KPIs and screen breakdown on Android & iOS."
+    path: doc/screenshots/mobile_dashboard.png
+  - description: "Automatic screen-wise API grouping with Prefetched from HomeScreen origin badges on Android & iOS."
+    path: doc/screenshots/mobile_screens_prefetch.png
+  - description: "Virtualized 60-120 FPS JSON Tree Viewer with automatic sensitive token masking on Android & iOS."
+    path: doc/screenshots/mobile_json_masked.png
+  - description: "Built-in In-App Debug Console mirroring live API logs, errors, and print() output on Android & iOS."
+    path: doc/screenshots/mobile_console.png
+  - description: "Responsive Web & Desktop docked side-panel walkthrough alongside your running Flutter app."
     path: doc/screenshots/demo.gif
-  - description: "Responsive Web & Desktop docked side-panel with live Dashboard KPIs alongside your running Flutter app."
-    path: doc/screenshots/web_side_panel.png
-  - description: "Automatic screen-wise API grouping with smart Prefetched origin badges."
-    path: doc/screenshots/screens_grouping.png
-  - description: "Virtualized 60fps JSON Tree Viewer with automatic sensitive token masking and one-tap Copy cURL."
-    path: doc/screenshots/json_tree_viewer.png
-  - description: "Built-in In-App Debug Console mirroring structured API logs, navigation events, and app print() output."
-    path: doc/screenshots/debug_console.png
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

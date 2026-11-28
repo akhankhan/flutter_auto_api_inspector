@@ -1,3 +1,9 @@
+## 1.1.3
+
+- **Android & iOS Mobile Emulator Showcase**:
+  - Added real side-by-side **Android 17 Emulator & iPhone 17 Pro Simulator** animated walkthrough GIF (`mobile_emulators_demo.gif`) and 4 mobile feature screenshots to `README.md` and the `pubspec.yaml` `screenshots:` carousel.
+  - Polished default right-edge clearance on `OverlayController` so wider floating error badges (`API 6 • 1!`) stay comfortably inset on compact mobile screens.
+
 ## 1.1.2
 
 - **Visual Documentation & pub.dev Gallery**:
