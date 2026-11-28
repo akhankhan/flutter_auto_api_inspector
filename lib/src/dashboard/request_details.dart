@@ -575,11 +575,16 @@ class _InfoSection extends StatelessWidget {
                     ),
                   ),
                   Expanded(
-                    child: SelectableText(
-                      rows[i].value,
-                      style: InspectorPalette.monoStyle.copyWith(
-                        fontSize: 12,
-                        color: palette.textPrimary,
+                    child: InkWell(
+                      onTap: () => Clipboard.setData(
+                        ClipboardData(text: rows[i].value),
+                      ),
+                      child: Text(
+                        rows[i].value,
+                        style: InspectorPalette.monoStyle.copyWith(
+                          fontSize: 12,
+                          color: palette.textPrimary,
+                        ),
                       ),
                     ),
                   ),
@@ -659,7 +664,7 @@ class _KeyValueCard extends StatelessWidget {
                   children: <Widget>[
                     SizedBox(
                       width: 140,
-                      child: SelectableText(
+                      child: Text(
                         entry.key,
                         style: InspectorPalette.monoStyle.copyWith(
                           fontSize: 12,
@@ -669,12 +674,18 @@ class _KeyValueCard extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: SelectableText(
-                        valStr,
-                        style: InspectorPalette.monoStyle.copyWith(
-                          fontSize: 12,
-                          color:
-                              isMasked ? palette.warning : palette.textPrimary,
+                      child: InkWell(
+                        onTap: () => Clipboard.setData(
+                          ClipboardData(text: '${entry.key}: $valStr'),
+                        ),
+                        child: Text(
+                          valStr,
+                          style: InspectorPalette.monoStyle.copyWith(
+                            fontSize: 12,
+                            color: isMasked
+                                ? palette.warning
+                                : palette.textPrimary,
+                          ),
                         ),
                       ),
                     ),

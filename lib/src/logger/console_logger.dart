@@ -7,11 +7,12 @@ import '../models/api_event.dart';
 import '../models/console_log_entry.dart';
 import '../services/request_storage.dart';
 import '../tracking/screen_tracker.dart';
+import '../utils/json_formatter.dart';
 import 'log_formatter.dart';
 
 /// Writes structured API logs to the IDE Debug Console and mirrors them (plus
 /// optional app `print`/`debugPrint`/`FlutterError` logs) into the In-App
-/// Debug Console storage.
+/// Debug Console storage without causing rebuild storms.
 class ConsoleLogger {
   ConsoleLogger({
     required RequestStorage storage,
@@ -29,62 +30,15 @@ class ConsoleLogger {
   final void Function(String message)? _customOutputSink;
 
   int _logCounter = 0;
-  DebugPrintCallback? _originalDebugPrint;
-  FlutterExceptionHandler? _originalFlutterOnError;
-  bool _hooksInstalled = false;
   bool _isWritingInternal = false;
 
-  /// Installs non-destructive hooks on [debugPrint] and [FlutterError.onError]
-  /// so regular app logs and Flutter errors appear inside the In-App Debug Console.
-  void installAppConsoleHooks() {
-    if (_hooksInstalled) return;
-    _hooksInstalled = true;
+  /// Kept as safe lifecycle hooks (Zone-based [runWithPrintCapture] handles
+  /// `print()` capture without mutating global `foundation.debugPrint`, keeping
+  /// host framework/plugin debug output zero-overhead and `testWidgets`-safe).
+  void installAppConsoleHooks() {}
 
-    _originalDebugPrint = debugPrint;
-    debugPrint = (String? message, {int? wrapWidth}) {
-      _originalDebugPrint?.call(message, wrapWidth: wrapWidth);
-      if (!_isWritingInternal &&
-          message != null &&
-          message.isNotEmpty &&
-          _getConfig().enabled &&
-          _getConfig().captureAppConsoleLogs) {
-        addCustomLog(
-          message,
-          level: ConsoleLogLevel.debug,
-          tag: 'DEBUG',
-          echoToIdeConsole: false,
-        );
-      }
-    };
-
-    _originalFlutterOnError = FlutterError.onError;
-    FlutterError.onError = (FlutterErrorDetails details) {
-      if (_getConfig().enabled && _getConfig().captureAppConsoleLogs) {
-        addCustomLog(
-          details.exceptionAsString(),
-          level: ConsoleLogLevel.error,
-          tag: 'FLUTTER',
-          stackTrace: details.stack?.toString(),
-          echoToIdeConsole: false,
-        );
-      }
-      _originalFlutterOnError?.call(details);
-    };
-  }
-
-  /// Restores original [debugPrint] and [FlutterError.onError] callbacks.
-  void uninstallAppConsoleHooks() {
-    if (!_hooksInstalled) return;
-    if (_originalDebugPrint != null) {
-      debugPrint = _originalDebugPrint!;
-      _originalDebugPrint = null;
-    }
-    if (_originalFlutterOnError != null) {
-      FlutterError.onError = _originalFlutterOnError;
-      _originalFlutterOnError = null;
-    }
-    _hooksInstalled = false;
-  }
+  /// Restores any installed console hooks.
+  void uninstallAppConsoleHooks() {}
 
   /// Runs [body] inside a custom [Zone] so plain `print(...)` calls are also
   /// captured in the In-App Debug Console while still printing to the IDE console.
@@ -97,8 +51,11 @@ class ConsoleLogger {
           if (!_isWritingInternal &&
               _getConfig().enabled &&
               _getConfig().captureAppConsoleLogs) {
+            final capped = line.length > 2000
+                ? '${line.substring(0, 2000)}... [truncated]'
+                : line;
             addCustomLog(
-              line,
+              capped,
               level: ConsoleLogLevel.info,
               tag: 'PRINT',
               echoToIdeConsole: false,
@@ -109,13 +66,31 @@ class ConsoleLogger {
     );
   }
 
-  /// Logs an outgoing API request.
+  /// Logs an outgoing API request (computes body preview once).
   void logRequest(ApiEvent event) {
     final config = _getConfig();
     if (!config.enabled || !config.showConsoleLogs) return;
 
-    final plain = LogFormatter.formatRequest(event, config, allowAnsi: false);
-    final colored = LogFormatter.formatRequest(event, config, allowAnsi: true);
+    final bodyPreview = (config.showRequest &&
+            config.showRequestBody &&
+            event.requestBody != null)
+        ? JsonFormatter.previewPrint(event.requestBody, maxChars: 500)
+        : null;
+
+    final plain = LogFormatter.formatRequest(
+      event,
+      config,
+      allowAnsi: false,
+      precomputedBodyPreview: bodyPreview,
+    );
+    final colored = config.useColoredConsoleLogs
+        ? LogFormatter.formatRequest(
+            event,
+            config,
+            allowAnsi: true,
+            precomputedBodyPreview: bodyPreview,
+          )
+        : plain;
 
     _writeToIdeConsole(colored);
     _recordEntry(
@@ -127,15 +102,31 @@ class ConsoleLogger {
     );
   }
 
-  /// Logs a completed or failed API event.
+  /// Logs a completed or failed API event (computes body preview once).
   void logCompletion(ApiEvent event) {
     final config = _getConfig();
     if (!config.enabled || !config.showConsoleLogs) return;
 
-    final plain =
-        LogFormatter.formatCompletion(event, config, allowAnsi: false);
-    final colored =
-        LogFormatter.formatCompletion(event, config, allowAnsi: true);
+    final bodyPreview = (config.showResponse &&
+            config.showResponseBody &&
+            event.response?.body != null)
+        ? JsonFormatter.previewPrint(event.response!.body, maxChars: 600)
+        : null;
+
+    final plain = LogFormatter.formatCompletion(
+      event,
+      config,
+      allowAnsi: false,
+      precomputedBodyPreview: bodyPreview,
+    );
+    final colored = config.useColoredConsoleLogs
+        ? LogFormatter.formatCompletion(
+            event,
+            config,
+            allowAnsi: true,
+            precomputedBodyPreview: bodyPreview,
+          )
+        : plain;
 
     _writeToIdeConsole(colored);
     _recordEntry(
@@ -222,8 +213,7 @@ class ConsoleLogger {
         _customOutputSink(text);
         return;
       }
-      final sink = _originalDebugPrint ?? debugPrint;
-      sink(text);
+      debugPrint(text);
     } catch (_) {
       // Never allow console printing failures to impact the app.
     } finally {

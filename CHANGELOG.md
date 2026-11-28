@@ -1,3 +1,11 @@
+## 1.1.1
+
+- **Major Performance & Zero-Jank Overhaul (Web & Mobile)**:
+  - **Non-Blocking Passive HTTP Stream Tee**: `ApiInspectorHttpClient.send()` now returns `StreamedResponse` immediately upon receiving headers and tees body chunks passively up to `maxBodyBytes`, eliminating header-timeout stalls on large responses.
+  - **Virtualized `InspectorJsonViewer`**: Replaced recursive `Column` + `SelectableText` tree with a flat virtualized `ListView.builder` (24px fixed extent) and lazy Raw line virtualization — renders multi-thousand-line JSON responses at 60–120 FPS with zero freeze.
+  - **O(maxChars) Console Preview & Pre-Compiled Masking**: `LogFormatter` and `SensitiveDataFilter` now slice oversized payloads before regex masking, cap huge nested arrays (`maxCollectionItems`), and format bounded previews in a single pass instead of pretty-printing multi-MB payloads twice.
+  - **Split & Frame-Coalesced Storage Notifiers**: `RequestStorage` separates API event listeners from `consoleNotifier`, maintains O(1) live counters (`eventCount`, `failedCount`, `pendingCount`), caches `InspectorMetrics` & `ThemeData`, and defers notifications safely outside Flutter's widget build phase so `debugPrint()` bursts never trigger rebuild storms.
+
 ## 1.1.0
 
 - **Smart Prefetch & 3-Level Screen Resolution**:

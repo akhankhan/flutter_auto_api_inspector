@@ -78,6 +78,9 @@ class InspectorPalette {
 
   static InspectorPalette of(bool darkMode) => darkMode ? dark : light;
 
+  static final ThemeData _cachedDarkTheme = dark._createThemeData();
+  static final ThemeData _cachedLightTheme = light._createThemeData();
+
   static const TextStyle monoStyle = TextStyle(
     fontFamily: 'monospace',
     fontFamilyFallback: <String>[
@@ -118,7 +121,9 @@ class InspectorPalette {
     return error;
   }
 
-  ThemeData toThemeData() {
+  ThemeData toThemeData() => isDark ? _cachedDarkTheme : _cachedLightTheme;
+
+  ThemeData _createThemeData() {
     final brightness = isDark ? Brightness.dark : Brightness.light;
     return ThemeData(
       useMaterial3: true,

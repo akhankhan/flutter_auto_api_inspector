@@ -7,8 +7,8 @@ import '../utils/json_formatter.dart';
 import 'inspector_theme.dart';
 import 'json_viewer.dart';
 
-/// Displays request or response bodies (interactive JSON tree, multipart form
-/// fields + file metadata, raw text/HTML/XML, stream/truncation banners).
+/// Displays request or response bodies (virtualized JSON tree, multipart form
+/// fields + file metadata, virtualized raw text lines, stream/truncation banners).
 class InspectorBodyViewer extends StatefulWidget {
   const InspectorBodyViewer({
     super.key,
@@ -35,6 +35,30 @@ class InspectorBodyViewer extends StatefulWidget {
 
 class _InspectorBodyViewerState extends State<InspectorBodyViewer> {
   bool _copied = false;
+  late bool _isStructuredJson;
+  List<String>? _rawLines;
+
+  @override
+  void initState() {
+    super.initState();
+    _recomputeBodyShape();
+  }
+
+  @override
+  void didUpdateWidget(covariant InspectorBodyViewer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.body, widget.body)) {
+      _recomputeBodyShape();
+    }
+  }
+
+  void _recomputeBodyShape() {
+    final b = widget.body;
+    _isStructuredJson = (b is Map || b is List) ||
+        (!widget.isTruncated && JsonFormatter.isJson(b));
+    _rawLines =
+        !_isStructuredJson && b != null ? b.toString().split('\n') : null;
+  }
 
   Future<void> _copyRaw(String text) async {
     await Clipboard.setData(ClipboardData(text: text));
@@ -76,8 +100,7 @@ class _InspectorBodyViewerState extends State<InspectorBodyViewer> {
           _BannerNotice(
             icon: Icons.warning_amber_rounded,
             color: p.warning,
-            text:
-                'Payload exceeded maxBodyBytes limit and was truncated for performance.',
+            text: 'Large payload bounded for smooth 60fps UI performance.',
           ),
         if (widget.isStream)
           _BannerNotice(
@@ -161,7 +184,7 @@ class _InspectorBodyViewerState extends State<InspectorBodyViewer> {
           ),
         if (hasBody)
           Expanded(
-            child: JsonFormatter.isJson(widget.body)
+            child: _isStructuredJson
                 ? InspectorJsonViewer(
                     data: widget.body,
                     palette: p,
@@ -172,7 +195,8 @@ class _InspectorBodyViewerState extends State<InspectorBodyViewer> {
     );
   }
 
-  Widget _buildRawTextBody(String text, InspectorPalette p) {
+  Widget _buildRawTextBody(String fullText, InspectorPalette p) {
+    final lines = _rawLines ?? fullText.split('\n');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -185,7 +209,7 @@ class _InspectorBodyViewerState extends State<InspectorBodyViewer> {
           child: Row(
             children: <Widget>[
               Text(
-                'RAW PAYLOAD',
+                'RAW PAYLOAD (${lines.length} lines)',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
@@ -199,7 +223,7 @@ class _InspectorBodyViewerState extends State<InspectorBodyViewer> {
                   visualDensity: VisualDensity.compact,
                   foregroundColor: _copied ? p.success : p.accent,
                 ),
-                onPressed: () => _copyRaw(text),
+                onPressed: () => _copyRaw(fullText),
                 icon: Icon(_copied ? Icons.check : Icons.copy, size: 14),
                 label: Text(_copied ? 'Copied' : 'Copy'),
               ),
@@ -209,14 +233,18 @@ class _InspectorBodyViewerState extends State<InspectorBodyViewer> {
         Expanded(
           child: Container(
             color: p.codeBackground,
-            child: SingleChildScrollView(
+            child: ListView.builder(
               padding: const EdgeInsets.all(12),
-              child: SelectableText(
-                text,
-                style: InspectorPalette.monoStyle.copyWith(
-                  fontSize: 12,
-                  height: 1.5,
-                  color: p.textPrimary,
+              itemCount: lines.length,
+              itemBuilder: (context, index) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 1.5),
+                child: Text(
+                  lines[index],
+                  style: InspectorPalette.monoStyle.copyWith(
+                    fontSize: 12,
+                    height: 1.4,
+                    color: p.textPrimary,
+                  ),
                 ),
               ),
             ),

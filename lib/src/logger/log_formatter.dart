@@ -4,7 +4,8 @@ import '../models/api_event.dart';
 import '../utils/duration_formatter.dart';
 import '../utils/json_formatter.dart';
 
-/// Formats [ApiEvent] records into clean, structured console log blocks.
+/// Formats [ApiEvent] records into clean, structured console log blocks using
+/// O(maxChars) bounded previews so huge JSON responses never lag the app.
 class LogFormatter {
   const LogFormatter._();
 
@@ -20,6 +21,7 @@ class LogFormatter {
     ApiEvent event,
     ApiInspectorConfig config, {
     bool allowAnsi = false,
+    String? precomputedBodyPreview,
   }) {
     final buffer = StringBuffer();
     final c = allowAnsi && config.useColoredConsoleLogs;
@@ -39,13 +41,13 @@ class LogFormatter {
       buffer.writeln('$accent[REQUEST]$reset ${event.method} ${event.url}');
       if (config.showHeaders && event.requestHeaders.isNotEmpty) {
         buffer.writeln(
-          '$dim[HEADERS]$reset ${JsonFormatter.compactPrint(event.requestHeaders)}',
+          '$dim[HEADERS]$reset ${JsonFormatter.previewPrint(event.requestHeaders, maxChars: 400)}',
         );
       }
       if (config.showRequestBody && event.requestBody != null) {
-        buffer.writeln(
-          '[BODY] ${_previewBody(event.requestBody, maxChars: 1200)}',
-        );
+        final preview = precomputedBodyPreview ??
+            JsonFormatter.previewPrint(event.requestBody, maxChars: 500);
+        buffer.writeln('[BODY] $preview');
       }
     }
 
@@ -57,6 +59,7 @@ class LogFormatter {
     ApiEvent event,
     ApiInspectorConfig config, {
     bool allowAnsi = false,
+    String? precomputedBodyPreview,
   }) {
     final buffer = StringBuffer();
     final c = allowAnsi && config.useColoredConsoleLogs;
@@ -96,13 +99,13 @@ class LogFormatter {
       );
       if (config.showHeaders && res.headers.isNotEmpty) {
         buffer.writeln(
-          '$dim[RESPONSE HEADERS]$reset ${JsonFormatter.compactPrint(res.headers)}',
+          '$dim[RESPONSE HEADERS]$reset ${JsonFormatter.previewPrint(res.headers, maxChars: 400)}',
         );
       }
       if (config.showResponseBody && res.body != null) {
-        buffer.writeln(
-          '[DATA] ${_previewBody(res.body, maxChars: 1500)}',
-        );
+        final preview = precomputedBodyPreview ??
+            JsonFormatter.previewPrint(res.body, maxChars: 600);
+        buffer.writeln('[DATA] $preview');
       }
     }
 
@@ -121,11 +124,5 @@ class LogFormatter {
     );
 
     return buffer.toString().trimRight();
-  }
-
-  static String _previewBody(dynamic body, {int maxChars = 1500}) {
-    final pretty = JsonFormatter.prettyPrint(body);
-    if (pretty.length <= maxChars) return pretty;
-    return '${pretty.substring(0, maxChars)}\n... (truncated in console, view full payload in In-App Inspector)';
   }
 }

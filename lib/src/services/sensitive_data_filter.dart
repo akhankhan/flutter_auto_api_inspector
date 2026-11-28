@@ -16,8 +16,9 @@ class BodySanitizationResult {
   final bool isTruncated;
 }
 
-/// Masks sensitive headers, query parameters, URLs, and nested JSON payloads,
-/// and enforces the configured maximum body capture size.
+/// High-speed, zero-jank filter that masks sensitive headers, query parameters,
+/// URLs, and nested JSON payloads while strictly bounding payload sizes and
+/// collection item counts so large API responses never block the UI thread.
 class SensitiveDataFilter {
   SensitiveDataFilter(ApiInspectorConfig config)
       : _sensitiveHeaders = config.sensitiveHeaders
@@ -29,15 +30,47 @@ class SensitiveDataFilter {
             .where((e) => e.isNotEmpty)
             .toSet(),
         _maskPlaceholder = config.maskPlaceholder,
-        _maxBodyBytes = config.maxBodyBytes;
+        _maxBodyBytes = config.maxBodyBytes,
+        _maxCollectionItems = config.maxCollectionItems {
+    _longSensitiveKeys =
+        _sensitiveKeys.where((k) => k.length >= 4).toList(growable: false);
+
+    if (_sensitiveKeys.isNotEmpty) {
+      final alternation = config.sensitiveKeys
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .map(RegExp.escape)
+          .join('|');
+      _combinedJsonMaskRegex = RegExp(
+        '("(?:$alternation)"\\s*:\\s*)"[^"]*"',
+        caseSensitive: false,
+      );
+      _combinedFormMaskRegex = RegExp(
+        '(\\b(?:$alternation)=)([^&\\s]+)',
+        caseSensitive: false,
+      );
+    }
+  }
+
+  static final RegExp _separatorRegex = RegExp(r'[-_\s]');
 
   final Set<String> _sensitiveHeaders;
   final Set<String> _sensitiveKeys;
+  late final List<String> _longSensitiveKeys;
   final String _maskPlaceholder;
   final int _maxBodyBytes;
+  final int _maxCollectionItems;
 
-  static String _normalizeKey(String key) =>
-      key.trim().toLowerCase().replaceAll(RegExp(r'[-_\s]'), '');
+  RegExp? _combinedJsonMaskRegex;
+  RegExp? _combinedFormMaskRegex;
+
+  static String _normalizeKey(String key) {
+    final lower = key.trim().toLowerCase();
+    if (!lower.contains('_') && !lower.contains('-') && !lower.contains(' ')) {
+      return lower;
+    }
+    return lower.replaceAll(_separatorRegex, '');
+  }
 
   bool isSensitiveHeader(String headerName) {
     return _sensitiveHeaders.contains(headerName.trim().toLowerCase());
@@ -46,9 +79,8 @@ class SensitiveDataFilter {
   bool isSensitiveKey(String keyName) {
     final normalized = _normalizeKey(keyName);
     if (_sensitiveKeys.contains(normalized)) return true;
-    // Also catch common composite keys like `user_password` or `authToken`.
-    for (final sensitive in _sensitiveKeys) {
-      if (sensitive.length >= 4 && normalized.contains(sensitive)) {
+    for (var i = 0; i < _longSensitiveKeys.length; i++) {
+      if (normalized.contains(_longSensitiveKeys[i])) {
         return true;
       }
     }
@@ -95,6 +127,7 @@ class SensitiveDataFilter {
 
   /// Masks any sensitive query parameters embedded inside [url].
   String maskUrl(String url) {
+    if (!url.contains('?')) return url;
     final uri = Uri.tryParse(url);
     if (uri == null || uri.queryParametersAll.isEmpty) {
       return url;
@@ -115,7 +148,7 @@ class SensitiveDataFilter {
   }
 
   /// Masks sensitive keys recursively across Maps, Lists, and JSON strings,
-  /// and truncates bodies exceeding [ApiInspectorConfig.maxBodyBytes].
+  /// truncating oversized bodies BEFORE running regex or deep-cloning.
   BodySanitizationResult sanitizeBody(dynamic rawBody, {int? knownSizeBytes}) {
     if (rawBody == null) {
       return BodySanitizationResult(
@@ -125,12 +158,12 @@ class SensitiveDataFilter {
       );
     }
 
-    // Handle raw binary payloads safely without bloating memory.
     if (rawBody is List<int>) {
       final size = knownSizeBytes ?? rawBody.length;
       if (size > _maxBodyBytes) {
         return BodySanitizationResult(
-          body: '<Binary payload truncated: ${JsonFormatter.formatBytes(size)} '
+          body: '<Binary/large payload truncated: '
+              '${JsonFormatter.formatBytes(size)} '
               '(limit: ${JsonFormatter.formatBytes(_maxBodyBytes)})>',
           sizeBytes: size,
           isTruncated: true,
@@ -148,77 +181,136 @@ class SensitiveDataFilter {
       }
     }
 
-    final estimatedSize =
-        knownSizeBytes ?? JsonFormatter.estimateByteSize(rawBody);
+    // Fast path for oversized raw strings: slice FIRST, then mask ONLY the tiny preview!
+    if (rawBody is String) {
+      final size = knownSizeBytes ?? rawBody.length;
+      if (size > _maxBodyBytes || rawBody.length > _maxBodyBytes) {
+        final previewLimit = _maxBodyBytes < 4096 ? _maxBodyBytes : 4096;
+        final slice = rawBody.length > previewLimit
+            ? rawBody.substring(0, previewLimit)
+            : rawBody;
+        final maskedPreview = _maskRawTextFallback(slice);
+        return BodySanitizationResult(
+          body: '$maskedPreview\n\n... [TRUNCATED: captured preview of '
+              '${JsonFormatter.formatBytes(size)}, '
+              'limit ${JsonFormatter.formatBytes(_maxBodyBytes)}]',
+          sizeBytes: size,
+          isTruncated: true,
+        );
+      }
 
-    // If payload exceeds maxBodyBytes, mask preview text and mark truncated.
-    if (estimatedSize != null && estimatedSize > _maxBodyBytes) {
-      final previewLimit = _maxBodyBytes < 4096 ? _maxBodyBytes : 4096;
-      final rawText = rawBody is String
-          ? rawBody
-          : JsonFormatter.compactPrint(maskDynamic(rawBody));
-      final maskedText = _maskRawTextFallback(rawText);
-      final preview = maskedText.length > previewLimit
-          ? maskedText.substring(0, previewLimit)
-          : maskedText;
+      final decoded = JsonFormatter.tryDecode(rawBody, maxChars: _maxBodyBytes);
+      if (decoded is Map || decoded is List) {
+        final budget = _TraversalBudget(maxNodes: 4000);
+        final masked = _maskBounded(decoded, budget, depth: 0);
+        return BodySanitizationResult(
+          body: masked,
+          sizeBytes: size,
+          isTruncated: budget.wasTruncated,
+        );
+      }
+
       return BodySanitizationResult(
-        body: '$preview\n\n... [TRUNCATED: captured preview of '
-            '${JsonFormatter.formatBytes(estimatedSize)}, '
-            'limit ${JsonFormatter.formatBytes(_maxBodyBytes)}]',
-        sizeBytes: estimatedSize,
-        isTruncated: true,
+        body: _maskRawTextFallback(rawBody),
+        sizeBytes: size,
+        isTruncated: false,
       );
     }
 
-    final decoded = JsonFormatter.tryDecode(rawBody);
-    if (decoded is Map || decoded is List) {
-      final masked = maskDynamic(decoded);
+    // Already-decoded Map / List (e.g. from Dio)
+    if (rawBody is Map || rawBody is Iterable) {
+      final estimatedSize =
+          knownSizeBytes ?? JsonFormatter.estimateByteSize(rawBody);
+      if (estimatedSize != null && estimatedSize > _maxBodyBytes) {
+        final preview = JsonFormatter.previewPrint(
+          _maskBounded(rawBody, _TraversalBudget(maxNodes: 150), depth: 0),
+          maxChars: _maxBodyBytes < 4096 ? _maxBodyBytes : 4096,
+        );
+        return BodySanitizationResult(
+          body: '$preview\n\n... [TRUNCATED: captured preview of '
+              '${JsonFormatter.formatBytes(estimatedSize)}, '
+              'limit ${JsonFormatter.formatBytes(_maxBodyBytes)}]',
+          sizeBytes: estimatedSize,
+          isTruncated: true,
+        );
+      }
+
+      final budget = _TraversalBudget(maxNodes: 4000);
+      final masked = _maskBounded(rawBody, budget, depth: 0);
       return BodySanitizationResult(
         body: masked,
         sizeBytes: estimatedSize,
-        isTruncated: false,
+        isTruncated: budget.wasTruncated,
       );
     }
 
-    if (decoded is String) {
-      return BodySanitizationResult(
-        body: _maskRawTextFallback(decoded),
-        sizeBytes: estimatedSize,
-        isTruncated: false,
-      );
-    }
-
+    final text = rawBody.toString();
     return BodySanitizationResult(
-      body: decoded.toString(),
-      sizeBytes: estimatedSize,
+      body: text,
+      sizeBytes: knownSizeBytes ?? text.length,
       isTruncated: false,
     );
   }
 
-  /// Recursively masks sensitive keys in arbitrary nested Dart Maps/Lists.
+  /// Recursively masks sensitive keys with strict node and collection caps.
   dynamic maskDynamic(dynamic value) {
+    return _maskBounded(value, _TraversalBudget(maxNodes: 10000), depth: 0);
+  }
+
+  dynamic _maskBounded(dynamic value, _TraversalBudget budget,
+      {required int depth}) {
     if (value == null || value is num || value is bool) {
       return value;
     }
+    if (depth > 16 || budget.remaining <= 0) {
+      budget.wasTruncated = true;
+      return '<Truncated nested data>';
+    }
+
     if (value is String) {
-      final decoded = JsonFormatter.tryDecode(value);
-      if (decoded is Map || decoded is List) {
-        return maskDynamic(decoded);
+      // Only attempt nested JSON decode if the string starts with `{` or `[`.
+      if (value.length > 2 && value.length <= 32768) {
+        final c0 = value.codeUnitAt(0);
+        if (c0 == 0x7B || c0 == 0x5B) {
+          final decoded = JsonFormatter.tryDecode(value, maxChars: 32768);
+          if (decoded is Map || decoded is List) {
+            return _maskBounded(decoded, budget, depth: depth + 1);
+          }
+        }
+      }
+      if (value.length > 8192) {
+        budget.wasTruncated = true;
+        return '${value.substring(0, 8192)}... [string truncated]';
       }
       return value;
     }
+
     if (value is Map) {
       final result = <String, dynamic>{};
-      value.forEach((rawKey, entryValue) {
-        final key = rawKey.toString();
+      var count = 0;
+      for (final entry in value.entries) {
+        if (count >= _maxCollectionItems || budget.remaining <= 0) {
+          final omitted = value.length - count;
+          if (omitted > 0) {
+            result['__truncated__'] =
+                '+$omitted more keys omitted for performance';
+            budget.wasTruncated = true;
+          }
+          break;
+        }
+        count++;
+        budget.remaining--;
+        final key = entry.key.toString();
+        final entryValue = entry.value;
         if (isSensitiveKey(key) || isSensitiveHeader(key)) {
           if (entryValue is Map) {
-            result[key] = maskDynamic(entryValue);
+            result[key] = _maskBounded(entryValue, budget, depth: depth + 1);
           } else if (entryValue is Iterable) {
             result[key] = entryValue
+                .take(_maxCollectionItems)
                 .map(
                   (item) => (item is Map || item is Iterable)
-                      ? maskDynamic(item)
+                      ? _maskBounded(item, budget, depth: depth + 1)
                       : _maskPlaceholder,
                 )
                 .toList(growable: false);
@@ -226,45 +318,72 @@ class SensitiveDataFilter {
             result[key] = _maskPlaceholder;
           }
         } else {
-          result[key] = maskDynamic(entryValue);
+          result[key] = _maskBounded(entryValue, budget, depth: depth + 1);
         }
-      });
+      }
       return result;
     }
+
     if (value is Iterable) {
-      return value.map(maskDynamic).toList(growable: false);
+      final list = <dynamic>[];
+      var count = 0;
+      final total = value is List ? value.length : null;
+      for (final item in value) {
+        if (count >= _maxCollectionItems || budget.remaining <= 0) {
+          final omitted = total != null ? (total - count) : null;
+          list.add(
+            omitted != null
+                ? '... (+$omitted more items omitted for performance)'
+                : '... (more items omitted for performance)',
+          );
+          budget.wasTruncated = true;
+          break;
+        }
+        count++;
+        budget.remaining--;
+        list.add(_maskBounded(item, budget, depth: depth + 1));
+      }
+      return list;
     }
+
     return value.toString();
   }
 
   /// Ensures exported JSON objects have all sensitive keys/headers masked.
   Map<String, dynamic> maskExportPayload(Map<String, dynamic> payload) {
-    final masked = maskDynamic(payload);
+    final masked = _maskBounded(
+      payload,
+      _TraversalBudget(maxNodes: 50000),
+      depth: 0,
+    );
     return masked is Map<String, dynamic> ? masked : payload;
   }
 
-  /// Masks `key=value` or `"key":"value"` patterns inside truncated/plain text.
   String _maskRawTextFallback(String input) {
     if (input.isEmpty || _sensitiveKeys.isEmpty) return input;
     var output = input;
-    for (final key in _sensitiveKeys) {
-      final jsonPattern = RegExp(
-        '("$key"\\s*:\\s*)"[^"]*"',
-        caseSensitive: false,
-      );
+    final jsonRx = _combinedJsonMaskRegex;
+    if (jsonRx != null) {
       output = output.replaceAllMapped(
-        jsonPattern,
+        jsonRx,
         (m) => '${m.group(1)}"$_maskPlaceholder"',
       );
-      final formPattern = RegExp(
-        '(\\b$key=)([^&\\s]+)',
-        caseSensitive: false,
-      );
+    }
+    final formRx = _combinedFormMaskRegex;
+    if (formRx != null) {
       output = output.replaceAllMapped(
-        formPattern,
+        formRx,
         (m) => '${m.group(1)}$_maskPlaceholder',
       );
     }
     return output;
   }
+}
+
+class _TraversalBudget {
+  _TraversalBudget({required this.maxNodes}) : remaining = maxNodes;
+
+  final int maxNodes;
+  int remaining;
+  bool wasTruncated = false;
 }

@@ -80,8 +80,7 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
         final config = ApiInspector.config;
         final p = InspectorPalette.of(controller.darkMode);
         final events = ApiInspector.events;
-        final metrics = PerformanceMonitor.compute(
-          events,
+        final metrics = ApiInspector.storage.metricsFor(
           slowThreshold: config.slowRequestThreshold,
         );
         final isPaused = ApiInspector.isPaused;
@@ -150,7 +149,7 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                           p: p,
                           controller: controller,
                           metrics: metrics,
-                          consoleCount: ApiInspector.consoleLogs.length,
+                          consoleCount: ApiInspector.storage.consoleLogCount,
                         ),
                       Expanded(
                         child: Row(
@@ -160,7 +159,8 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                                 p: p,
                                 controller: controller,
                                 metrics: metrics,
-                                consoleCount: ApiInspector.consoleLogs.length,
+                                consoleCount:
+                                    ApiInspector.storage.consoleLogCount,
                               ),
                             Expanded(
                               child: _buildActiveSection(
@@ -611,20 +611,23 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
           ),
         );
       case InspectorTab.console:
-        return InspectorConsoleViewer(
-          logs: ApiInspector.consoleLogs,
-          palette: p,
-          searchQuery: controller.consoleSearchQuery,
-          levelFilter: controller.consoleLevelFilter,
-          autoScroll: controller.consoleAutoScroll,
-          onSearchChanged: controller.setConsoleSearchQuery,
-          onLevelFilterChanged: controller.setConsoleLevelFilter,
-          onToggleAutoScroll: controller.toggleConsoleAutoScroll,
-          onClear: ApiInspector.clearConsoleLogs,
-          onInspectEvent: (eventId) {
-            controller.selectTab(InspectorTab.allRequests);
-            controller.selectEvent(eventId);
-          },
+        return ListenableBuilder(
+          listenable: ApiInspector.storage.consoleNotifier,
+          builder: (context, _) => InspectorConsoleViewer(
+            logs: ApiInspector.consoleLogs,
+            palette: p,
+            searchQuery: controller.consoleSearchQuery,
+            levelFilter: controller.consoleLevelFilter,
+            autoScroll: controller.consoleAutoScroll,
+            onSearchChanged: controller.setConsoleSearchQuery,
+            onLevelFilterChanged: controller.setConsoleLevelFilter,
+            onToggleAutoScroll: controller.toggleConsoleAutoScroll,
+            onClear: ApiInspector.clearConsoleLogs,
+            onInspectEvent: (eventId) {
+              controller.selectTab(InspectorTab.allRequests);
+              controller.selectEvent(eventId);
+            },
+          ),
         );
       case InspectorTab.settings:
         return _buildSettingsView(p, controller);

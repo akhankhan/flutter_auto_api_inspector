@@ -356,7 +356,7 @@ class _InspectorConsoleViewerState extends State<InspectorConsoleViewer> {
                               ],
                             ),
                             const SizedBox(height: 4),
-                            SelectableText(
+                            Text(
                               entry.message,
                               style: InspectorPalette.monoStyle.copyWith(
                                 fontSize: 11.5,
@@ -369,9 +369,10 @@ class _InspectorConsoleViewerState extends State<InspectorConsoleViewer> {
                             if (entry.stackTrace != null &&
                                 entry.stackTrace!.isNotEmpty) ...<Widget>[
                               const SizedBox(height: 4),
-                              SelectableText(
+                              Text(
                                 entry.stackTrace!,
                                 maxLines: 5,
+                                overflow: TextOverflow.ellipsis,
                                 style: InspectorPalette.monoStyle.copyWith(
                                   fontSize: 10.5,
                                   color: p.textMuted,

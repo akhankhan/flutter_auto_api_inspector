@@ -32,8 +32,9 @@ class ApiInspectorConfig {
     this.showFloatingButton = true,
     this.enableHttpOverrides = false,
     this.maxRequests = 500,
-    this.maxConsoleLogs = 1000,
-    this.maxBodyBytes = 1024 * 1024,
+    this.maxConsoleLogs = 500,
+    this.maxBodyBytes = 256 * 1024,
+    this.maxCollectionItems = 300,
     this.slowRequestThreshold = const Duration(milliseconds: 1000),
     this.captureErrors = true,
     this.captureStreamBodies = false,
@@ -138,9 +139,13 @@ class ApiInspectorConfig {
   /// Maximum number of log entries retained in the In-App Debug Console.
   final int maxConsoleLogs;
 
-  /// Maximum captured body size in bytes (default 1 MB). Payloads above this
-  /// limit are safely truncated without failing the request.
+  /// Maximum captured body size in bytes (default 256 KB). Payloads above this
+  /// limit are safely truncated without failing or slowing down the request.
   final int maxBodyBytes;
+
+  /// Maximum items retained per JSON array/map when sanitizing huge payloads
+  /// (prevents UI jank on endpoints returning thousands of records).
+  final int maxCollectionItems;
 
   /// Requests whose total duration meets or exceeds this threshold are tagged
   /// as slow requests.
@@ -208,6 +213,7 @@ class ApiInspectorConfig {
     int? maxRequests,
     int? maxConsoleLogs,
     int? maxBodyBytes,
+    int? maxCollectionItems,
     Duration? slowRequestThreshold,
     bool? captureErrors,
     bool? captureStreamBodies,
@@ -242,6 +248,7 @@ class ApiInspectorConfig {
       maxRequests: maxRequests ?? this.maxRequests,
       maxConsoleLogs: maxConsoleLogs ?? this.maxConsoleLogs,
       maxBodyBytes: maxBodyBytes ?? this.maxBodyBytes,
+      maxCollectionItems: maxCollectionItems ?? this.maxCollectionItems,
       slowRequestThreshold: slowRequestThreshold ?? this.slowRequestThreshold,
       captureErrors: captureErrors ?? this.captureErrors,
       captureStreamBodies: captureStreamBodies ?? this.captureStreamBodies,

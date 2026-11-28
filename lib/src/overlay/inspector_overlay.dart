@@ -109,12 +109,12 @@ class _ApiInspectorOverlayState extends State<ApiInspectorOverlay> {
                               ApiInspector.isPausedNotifier,
                             ]),
                             builder: (context, _) {
-                              final events = ApiInspector.events;
-                              final failedCount =
-                                  events.where((e) => e.isError).length;
+                              final storage = ApiInspector.storage;
+                              final totalCount = storage.eventCount;
+                              final failedCount = storage.failedCount;
                               final countLabel = failedCount > 0
-                                  ? '${events.length} • $failedCount!'
-                                  : '${events.length}';
+                                  ? '$totalCount • $failedCount!'
+                                  : '$totalCount';
                               return Material(
                                 color: Colors.transparent,
                                 elevation: 8,
@@ -206,21 +206,24 @@ class _ApiInspectorOverlayState extends State<ApiInspectorOverlay> {
     required InspectorPalette palette,
     required Size size,
   }) {
-    final dashboard = HeroControllerScope.none(
-      child: Navigator(
-        onGenerateRoute: (_) => PageRouteBuilder<void>(
-          transitionDuration: Duration.zero,
-          reverseTransitionDuration: Duration.zero,
-          pageBuilder: (_, __, ___) => ListenableBuilder(
-            listenable: _overlayController,
-            builder: (_, __) => InspectorDashboard(
-              onClose: ApiInspector.closeDashboard,
-              onMinimize: ApiInspector.controller.minimize,
-              isExpandedFullScreen:
-                  isDesktopWide ? _overlayController.expandedFullScreen : null,
-              onToggleExpandFullScreen: isDesktopWide
-                  ? _overlayController.toggleExpandedFullScreen
-                  : null,
+    final dashboard = RepaintBoundary(
+      child: HeroControllerScope.none(
+        child: Navigator(
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            pageBuilder: (_, __, ___) => ListenableBuilder(
+              listenable: _overlayController,
+              builder: (_, __) => InspectorDashboard(
+                onClose: ApiInspector.closeDashboard,
+                onMinimize: ApiInspector.controller.minimize,
+                isExpandedFullScreen: isDesktopWide
+                    ? _overlayController.expandedFullScreen
+                    : null,
+                onToggleExpandFullScreen: isDesktopWide
+                    ? _overlayController.toggleExpandedFullScreen
+                    : null,
+              ),
             ),
           ),
         ),
