@@ -532,6 +532,14 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                   palette: p,
                   slowThreshold: slowThreshold,
                   selectedEventId: selectedEvent?.id,
+                  emptyTitle:
+                      controller.filter.hasActiveFilters && events.isNotEmpty
+                          ? 'No requests match active filters'
+                          : 'No API requests captured yet',
+                  emptySubtitle: controller.filter.hasActiveFilters &&
+                          events.isNotEmpty
+                      ? 'Tap "Reset" above to show all ${events.length} captured requests.'
+                      : 'Navigate screens and trigger network calls to inspect them live.',
                   onSelect: (e) => controller.selectEvent(e.id),
                 ),
               ),

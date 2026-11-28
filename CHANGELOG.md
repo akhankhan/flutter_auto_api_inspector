@@ -1,3 +1,9 @@
+## 1.2.1
+
+- **Flutter 3.50+ Web (`dartdevc-canary`) Stack & Filter UX Fix**:
+  - Updated `CallerResolver` to parse `package:app/... line:col` stack frames emitted by Flutter 3.50+ `--dartdevc-canary` on Web and filter out synthetic `<fn>` async-body duplicates.
+  - Improved `Requests` tab empty-state messaging when active search/method filters hide captured calls (`Tap "Reset" above to show all N captured requests`).
+
 ## 1.2.0
 
 - **Automatic Controller & UI Caller Origin Tracking**:

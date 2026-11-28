@@ -60,10 +60,11 @@ class CallerResolver {
     r'^#\d+\s+(.+?)\s+\((.+?)(?::(\d+)(?::(\d+))?)?\)\s*$',
   );
 
-  // Flutter Web DDC mapped format:
-  // packages/app/controllers/punchlist.dart 112:24   getLists
+  // Flutter Web DDC mapped format (both `packages/app/...` and Flutter 3.50+
+  // canary `package:app/...` formats):
+  // package:app/controllers/punchlist.dart 112:24   getLists
   static final RegExp _ddcFrameRegex = RegExp(
-    r'^\s*((?:packages|dart-sdk)/\S+?\.dart(?:\.lib\.js)?)\s+(\d+):(\d+)\s+(.+?)\s*$',
+    r'^\s*((?:package:|packages/|dart-sdk/)\S+?\.dart(?:\.lib\.js)?)\s+(\d+):(\d+)\s+(.+?)\s*$',
   );
 
   // Browser V8 / JS format:
@@ -135,7 +136,12 @@ class CallerResolver {
         );
         if (frame == null) continue;
 
-        final dedupeKey = '${frame.displayMember}@${frame.uri}:${frame.line}';
+        // Skip anonymous async-generator body frames (`<fn>` -> empty methodName)
+        // when we already have or later collect a named frame from the same file,
+        // or deduplicate at most one frame per (uri, displayMember).
+        final dedupeKey = frame.methodName.isEmpty
+            ? '${frame.uri}#anon'
+            : '${frame.displayMember}@${frame.uri}';
         if (seenLocations.add(dedupeKey)) {
           appFrames.add(frame);
           if (appFrames.length >= maxChainDepth) break;
@@ -151,6 +157,16 @@ class CallerResolver {
     if (preserved != null && appFrames.length < maxChainDepth) {
       collectFrom(preserved);
     }
+
+    // Remove synthetic anonymous async-body frames (`methodName.isEmpty`) when
+    // a real named method from the same file URI is already present.
+    final urisWithNamedMethod = appFrames
+        .where((f) => f.methodName.isNotEmpty)
+        .map((f) => f.uri)
+        .toSet();
+    appFrames.removeWhere(
+      (f) => f.methodName.isEmpty && urisWithNamedMethod.contains(f.uri),
+    );
 
     if (manualOverride != null) {
       final dotIdx = manualOverride.indexOf('.');
@@ -375,7 +391,7 @@ class CallerResolver {
     s = s.replaceAll(RegExp(r'\$\d+$'), '');
 
     final parts = s.split('.').where((p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return ('', raw);
+    if (parts.isEmpty) return ('', '');
     if (parts.length == 1) {
       return ('', parts.first);
     }

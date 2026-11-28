@@ -169,6 +169,32 @@ packages/focussubs/view/GC/dashboard/dashboardGC.dart 62:9    initState
       expect(caller!.displayLabel, 'GCController.getDashboardData');
       expect(caller.uiDisplayLabel, 'DashboardGC.initState');
       expect(caller.serviceDisplayLabel, 'ApiProvider._sendWebRequest');
+
+      // Flutter 3.50+ `--dartdevc-canary` format (`package:app/... line:col method` + `<fn>`):
+      final canaryWebPrimary = StackTrace.fromString('''
+dart-sdk/lib/_internal/js_dev_runtime/patch/core_patch.dart 749:28  get current
+package:focussubs/managers/api_provider.dart 67:36                  <fn>
+package:focussubs/managers/api_provider.dart 45:25                  [_sendWebRequest]
+package:focussubs/managers/api_provider.dart 173:31                 <fn>
+''');
+      final canaryPreserved = StackTrace.fromString('''
+package:focussubs/managers/api_provider.dart 143:20                 get
+package:focussubs/controller/authController.dart 412:18             [getSupplies]
+package:focussubs/view/auth/login.dart 95:14                        <fn>
+''');
+      final canaryCaller = CallerResolver.resolve(
+        config: config,
+        primaryStack: canaryWebPrimary,
+        fallbackStack: canaryPreserved,
+      );
+      expect(canaryCaller, isNotNull);
+      expect(canaryCaller!.displayLabel, 'AuthController.getSupplies');
+      expect(canaryCaller.uiDisplayLabel, 'Login');
+      expect(canaryCaller.serviceDisplayLabel, 'ApiProvider._sendWebRequest');
+      expect(
+        canaryCaller.ideLocation,
+        'package:focussubs/controller/authController.dart:412:18',
+      );
     });
   });
 
