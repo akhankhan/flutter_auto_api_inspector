@@ -124,10 +124,11 @@ class InspectorRequestTile extends StatelessWidget {
             ),
           ),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: <Widget>[
+            // Row 1: Method + Endpoint Path + Duration + Status
             Row(
               children: <Widget>[
                 Container(
@@ -140,7 +141,7 @@ class InspectorRequestTile extends StatelessWidget {
                   child: Text(
                     event.method,
                     style: InspectorPalette.monoStyle.copyWith(
-                      fontSize: 10,
+                      fontSize: 10.5,
                       fontWeight: FontWeight.w700,
                       color: methodColor,
                     ),
@@ -153,16 +154,29 @@ class InspectorRequestTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: InspectorPalette.monoStyle.copyWith(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
                       color: p.textPrimary,
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
+                if (isSlow) ...<Widget>[
+                  Icon(Icons.speed, size: 13, color: p.warning),
+                  const SizedBox(width: 3),
+                ],
+                Text(
+                  DurationFormatter.formatDuration(event.duration),
+                  style: InspectorPalette.monoStyle.copyWith(
+                    fontSize: 11,
+                    color: isSlow ? p.warning : p.textSecondary,
+                    fontWeight: isSlow ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+                const SizedBox(width: 8),
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                   decoration: BoxDecoration(
                     color: statusColor.withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(4),
@@ -182,29 +196,20 @@ class InspectorRequestTile extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 7),
+
+            // Row 2: Clean, human-readable Source Origin strip (UI Screen › Controller.method()  file:line)
+            if (showScreenBadge || event.caller != null)
+              _buildReadableOriginStrip(p),
+
+            const SizedBox(height: 6),
+
+            // Row 3: Subtle network metadata (Prefetch badge, Host/Error, Size, Time)
             Wrap(
-              spacing: 6,
+              spacing: 8,
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
-                if (showScreenBadge)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: p.purple.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      event.screenName,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        color: p.purple,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
                 if (event.isPrefetched)
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -222,57 +227,6 @@ class InspectorRequestTile extends StatelessWidget {
                       ),
                     ),
                   ),
-                if (event.caller != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: p.accent.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(Icons.code_rounded, size: 11, color: p.accent),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            event.caller!.badgeLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: InspectorPalette.monoStyle.copyWith(
-                              fontSize: 10,
-                              color: p.accent,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                if (event.caller?.uiDisplayLabel != null &&
-                    event.caller!.uiDisplayLabel != event.caller!.displayLabel)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 6, vertical: 1.5),
-                    decoration: BoxDecoration(
-                      color: p.surfaceElevated,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: p.border.withValues(alpha: 0.7),
-                      ),
-                    ),
-                    child: Text(
-                      'UI: ${event.caller!.uiDisplayLabel}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: InspectorPalette.monoStyle.copyWith(
-                        fontSize: 9.5,
-                        color: p.textSecondary,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ),
                 Text(
                   event.error != null
                       ? event.error!.category.label
@@ -284,28 +238,120 @@ class InspectorRequestTile extends StatelessWidget {
                     color: event.error != null ? p.error : p.textMuted,
                   ),
                 ),
-                if (isSlow) Icon(Icons.speed, size: 12, color: p.warning),
-                Text(
-                  DurationFormatter.formatDuration(event.duration),
-                  style: InspectorPalette.monoStyle.copyWith(
-                    fontSize: 11,
-                    color: isSlow ? p.warning : p.textSecondary,
-                    fontWeight: isSlow ? FontWeight.w700 : FontWeight.w400,
-                  ),
-                ),
                 if (event.response?.sizeBytes != null)
                   Text(
-                    JsonFormatter.formatBytes(event.response!.sizeBytes),
+                    '• ${JsonFormatter.formatBytes(event.response!.sizeBytes)}',
                     style: TextStyle(fontSize: 10.5, color: p.textMuted),
                   ),
                 Text(
-                  DurationFormatter.formatTime(event.timestamp),
+                  '• ${DurationFormatter.formatTime(event.timestamp)}',
                   style: TextStyle(fontSize: 10.5, color: p.textMuted),
                 ),
               ],
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildReadableOriginStrip(InspectorPalette p) {
+    final caller = event.caller;
+    final isStartup = event.screenName == 'AppStartup';
+    final uiScreenLabel =
+        caller?.uiFrame?.cleanClassName.isNotEmpty == true && isStartup
+            ? caller!.uiFrame!.cleanClassName
+            : event.screenName;
+
+    String? callerMethodLabel;
+    if (caller != null) {
+      final cls = caller.primary.cleanClassName;
+      final fn = caller.primary.methodName;
+      if (cls.isNotEmpty && cls == uiScreenLabel && fn.isNotEmpty) {
+        callerMethodLabel = '$fn()';
+      } else if (fn.isNotEmpty && cls.isNotEmpty) {
+        callerMethodLabel = '$cls.$fn()';
+      } else {
+        callerMethodLabel = caller.displayLabel;
+      }
+    }
+
+    final fileLoc = caller?.shortLocation ?? '';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+      decoration: BoxDecoration(
+        color: p.surfaceElevated.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: p.border.withValues(alpha: 0.65)),
+      ),
+      child: Wrap(
+        spacing: 5,
+        runSpacing: 3,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: <Widget>[
+          if (showScreenBadge) ...<Widget>[
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(
+                  isStartup
+                      ? Icons.rocket_launch_outlined
+                      : Icons.phone_iphone_rounded,
+                  size: 12,
+                  color: isStartup ? p.teal : p.purple,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  uiScreenLabel,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: isStartup ? p.teal : p.purple,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (showScreenBadge && callerMethodLabel != null)
+            Icon(Icons.chevron_right, size: 14, color: p.textMuted),
+          if (callerMethodLabel != null)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Icon(Icons.bolt_rounded, size: 13, color: p.accent),
+                const SizedBox(width: 2),
+                Flexible(
+                  child: Text(
+                    callerMethodLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: InspectorPalette.monoStyle.copyWith(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          if (fileLoc.isNotEmpty)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+              decoration: BoxDecoration(
+                color: p.background.withValues(alpha: 0.6),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                fileLoc,
+                style: InspectorPalette.monoStyle.copyWith(
+                  fontSize: 10,
+                  color: p.textMuted,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

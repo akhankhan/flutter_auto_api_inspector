@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 import '../core/api_inspector.dart';
 import '../models/api_error.dart';
 import '../models/api_event.dart';
-import '../models/caller_info.dart';
 import '../utils/duration_formatter.dart';
 import '../utils/json_formatter.dart';
 import 'inspector_theme.dart';
@@ -416,55 +415,95 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
 
   Widget _buildCallerOriginCard(ApiEvent event, InspectorPalette p) {
     final caller = event.caller!;
-    final rows = <MapEntry<String, String>>[
-      MapEntry<String, String>(
-        caller.controllerFrame != null
-            ? 'Controller / Logic'
-            : 'Primary Caller',
-        caller.displayLabel,
-      ),
+    final isStartup = event.screenName == 'AppStartup';
+
+    final steps = <_FlowStepData>[
       if (caller.uiFrame != null)
-        MapEntry<String, String>(
-          'UI Widget Trigger',
-          '${caller.uiFrame!.displayMember}'
-              '${caller.uiFrame!.shortLocation.isNotEmpty ? ' (${caller.uiFrame!.shortLocation})' : ''}',
+        _FlowStepData(
+          badge: 'UI SCREEN / WIDGET',
+          title: caller.uiFrame!.methodName.isNotEmpty
+              ? '${caller.uiFrame!.displayMember}()'
+              : caller.uiFrame!.displayMember,
+          subtitle: caller.uiFrame!.shortLocation.isNotEmpty
+              ? 'Screen: ${event.screenName}  •  ${caller.uiFrame!.shortLocation}'
+              : 'Screen: ${event.screenName}',
+          icon: Icons.phone_iphone_rounded,
+          color: p.purple,
         )
       else
-        MapEntry<String, String>('Active UI Screen', event.screenName),
-      if (caller.serviceFrame != null)
-        MapEntry<String, String>(
-          'API Service / Wrapper',
-          '${caller.serviceFrame!.displayMember}'
-              '${caller.serviceFrame!.shortLocation.isNotEmpty ? ' (${caller.serviceFrame!.shortLocation})' : ''}',
+        _FlowStepData(
+          badge: isStartup ? 'APP INITIALIZATION' : 'ACTIVE UI SCREEN',
+          title: event.screenName,
+          subtitle: isStartup
+              ? 'Triggered in main() / onInit() before first screen push'
+              : (event.isPrefetched
+                  ? 'Prefetched while on ${event.triggeredFromScreen}'
+                  : 'Active route when request started'),
+          icon: isStartup
+              ? Icons.rocket_launch_outlined
+              : Icons.phone_iphone_rounded,
+          color: isStartup ? p.teal : p.purple,
         ),
-      if (caller.ideLocation.isNotEmpty)
-        MapEntry<String, String>('Source File & Line', caller.ideLocation),
+      if (caller.uiFrame == null ||
+          caller.primary.displayMember != caller.uiFrame!.displayMember)
+        _FlowStepData(
+          badge: caller.controllerFrame != null
+              ? 'CONTROLLER / LOGIC'
+              : 'CALLER FUNCTION',
+          title: caller.primary.methodName.isNotEmpty
+              ? '${caller.displayLabel}()'
+              : caller.displayLabel,
+          subtitle: caller.ideLocation.isNotEmpty
+              ? caller.ideLocation
+              : caller.shortLocation,
+          icon: Icons.bolt_rounded,
+          color: p.accent,
+        ),
+      if (caller.serviceFrame != null)
+        _FlowStepData(
+          badge: 'API SERVICE / CLIENT',
+          title: caller.serviceFrame!.methodName.isNotEmpty
+              ? '${caller.serviceFrame!.displayMember}()'
+              : caller.serviceFrame!.displayMember,
+          subtitle: caller.serviceFrame!.shortLocation,
+          icon: Icons.cloud_sync_outlined,
+          color: p.teal,
+        ),
     ];
 
     return Container(
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: p.accent.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: p.accent.withValues(alpha: 0.4)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
+            padding: const EdgeInsets.fromLTRB(12, 10, 10, 9),
             child: Row(
               children: <Widget>[
-                Icon(Icons.code_rounded, size: 15, color: p.accent),
-                const SizedBox(width: 6),
+                Icon(Icons.account_tree_outlined, size: 16, color: p.accent),
+                const SizedBox(width: 7),
                 Expanded(
-                  child: Text(
-                    'CALLER & UI ORIGIN',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.6,
-                      color: p.accent,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'CALLER & UI ORIGIN',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: p.accent,
+                        ),
+                      ),
+                      Text(
+                        'Call Chain (UI → Controller → API)',
+                        style: TextStyle(fontSize: 10.5, color: p.textMuted),
+                      ),
+                    ],
                   ),
                 ),
                 if (caller.ideLocation.isNotEmpty)
@@ -483,118 +522,99 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
             ),
           ),
           Divider(height: 1, color: p.border),
-          ...rows.map(
-            (row) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  SizedBox(
-                    width: 132,
-                    child: Text(
-                      row.key,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: p.textMuted,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+            child: Column(
+              children: <Widget>[
+                for (int i = 0; i < steps.length; i++)
+                  _buildFlowStepRow(
+                    step: steps[i],
+                    isLast: i == steps.length - 1,
+                    palette: p,
                   ),
-                  Expanded(
-                    child: SelectableText(
-                      row.value,
-                      style: InspectorPalette.monoStyle.copyWith(
-                        fontSize: 11.5,
-                        color: p.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
           ),
-          if (caller.callChain.length > 1) ...<Widget>[
-            Divider(height: 1, color: p.border),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFlowStepRow({
+    required _FlowStepData step,
+    required bool isLast,
+    required InspectorPalette palette,
+  }) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          SizedBox(
+            width: 26,
+            child: Column(
+              children: <Widget>[
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: step.color.withValues(alpha: 0.16),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: step.color.withValues(alpha: 0.55),
+                    ),
+                  ),
+                  child: Icon(step.icon, size: 13, color: step.color),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 3),
+                      color: palette.border,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(bottom: isLast ? 2 : 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
-                    'Call Chain (UI → Controller → API)',
+                    step.badge,
                     style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: p.textMuted,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                      color: step.color,
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  ...caller.callChain.asMap().entries.map((entry) {
-                    final idx = entry.key + 1;
-                    final frame = entry.value;
-                    final roleColor = switch (frame.role) {
-                      CallerRole.uiWidget => p.purple,
-                      CallerRole.controller => p.accent,
-                      CallerRole.service => p.teal,
-                      CallerRole.other => p.textSecondary,
-                    };
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 2,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: <Widget>[
-                          Text(
-                            '$idx.',
-                            style: InspectorPalette.monoStyle.copyWith(
-                              fontSize: 10.5,
-                              color: p.textMuted,
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: roleColor.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              frame.role.label,
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w700,
-                                color: roleColor,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            frame.displayMember,
-                            style: InspectorPalette.monoStyle.copyWith(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: p.textPrimary,
-                            ),
-                          ),
-                          if (frame.shortLocation.isNotEmpty)
-                            Text(
-                              '(${frame.shortLocation})',
-                              style: InspectorPalette.monoStyle.copyWith(
-                                fontSize: 10.5,
-                                color: p.textMuted,
-                              ),
-                            ),
-                        ],
+                  const SizedBox(height: 2),
+                  SelectableText(
+                    step.title,
+                    style: InspectorPalette.monoStyle.copyWith(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: palette.textPrimary,
+                    ),
+                  ),
+                  if (step.subtitle.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 2),
+                    SelectableText(
+                      step.subtitle,
+                      style: InspectorPalette.monoStyle.copyWith(
+                        fontSize: 10.5,
+                        color: palette.textMuted,
                       ),
-                    );
-                  }),
+                    ),
+                  ],
                 ],
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -908,6 +928,22 @@ class _KeyValueCard extends StatelessWidget {
       ),
     );
   }
+}
+
+class _FlowStepData {
+  const _FlowStepData({
+    required this.badge,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.color,
+  });
+
+  final String badge;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color color;
 }
 
 class _Badge extends StatelessWidget {

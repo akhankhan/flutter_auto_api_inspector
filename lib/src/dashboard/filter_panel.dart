@@ -10,12 +10,14 @@ class InspectorFilterPanel extends StatefulWidget {
     super.key,
     required this.filter,
     required this.availableScreens,
+    this.availableCallers = const <String>[],
     required this.palette,
     required this.onChanged,
   });
 
   final InspectorFilter filter;
   final List<String> availableScreens;
+  final List<String> availableCallers;
   final InspectorPalette palette;
   final ValueChanged<InspectorFilter> onChanged;
 
@@ -175,6 +177,56 @@ class _InspectorFilterPanelState extends State<InspectorFilterPanel> {
                           value == null
                               ? filter.copyWith(clearScreenName: true)
                               : filter.copyWith(screenName: value),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                // Controller / Caller selector dropdown
+                if (widget.availableCallers.isNotEmpty) ...<Widget>[
+                  Container(
+                    height: 28,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    decoration: BoxDecoration(
+                      color: filter.callerClassName != null
+                          ? p.accent.withValues(alpha: 0.16)
+                          : p.surfaceElevated,
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(
+                        color: filter.callerClassName != null
+                            ? p.accent
+                            : p.border,
+                      ),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String?>(
+                        value: widget.availableCallers
+                                .contains(filter.callerClassName)
+                            ? filter.callerClassName
+                            : null,
+                        dropdownColor: p.surface,
+                        style: TextStyle(fontSize: 11, color: p.textPrimary),
+                        iconSize: 16,
+                        items: <DropdownMenuItem<String?>>[
+                          DropdownMenuItem<String?>(
+                            value: null,
+                            child: Text(
+                              'All Controllers',
+                              style: TextStyle(color: p.textSecondary),
+                            ),
+                          ),
+                          ...widget.availableCallers.map(
+                            (cls) => DropdownMenuItem<String?>(
+                              value: cls,
+                              child: Text(cls),
+                            ),
+                          ),
+                        ],
+                        onChanged: (value) => widget.onChanged(
+                          value == null
+                              ? filter.copyWith(clearCallerClassName: true)
+                              : filter.copyWith(callerClassName: value),
                         ),
                       ),
                     ),

@@ -19,6 +19,9 @@ class ScreenTracker {
   /// Active screen name.
   String get currentScreen => currentScreenNotifier.value;
 
+  /// True once at least one navigation event or manual screen name has been observed.
+  bool get hasObservedScreen => _stack.isNotEmpty || _manualOverride != null;
+
   /// Active route path if known.
   String? get currentRoutePath {
     if (_manualOverride != null) return _manualOverride!.routePath;

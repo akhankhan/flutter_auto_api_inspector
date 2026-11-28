@@ -107,8 +107,20 @@ class ApiEventManager {
 
       final routeContext =
           _config.enableScreenTracking ? screenTracker.captureContext() : null;
-      final activeScreen =
-          routeContext?.screenName ?? _config.defaultScreenName;
+      var activeScreen = routeContext?.screenName ?? _config.defaultScreenName;
+
+      // Upgrade fallback `UnknownScreen` to either the detected UI Widget class
+      // (e.g. `Splash`) or a friendly `AppStartup` label when fired in `main()`
+      // / `onInit()` before the first Flutter route is pushed.
+      if (_config.enableScreenTracking &&
+          !screenTracker.hasObservedScreen &&
+          activeScreen == 'UnknownScreen') {
+        final inferredUiScreen = callerInfo?.uiFrame?.cleanClassName;
+        activeScreen = (inferredUiScreen != null && inferredUiScreen.isNotEmpty)
+            ? inferredUiScreen
+            : 'AppStartup';
+      }
+
       final resolution = ScreenResolver.resolve(
         config: _config,
         url: url,

@@ -142,6 +142,19 @@ class RequestStorage extends ChangeNotifier {
     return List<String>.unmodifiable(result);
   }
 
+  /// Distinct Controller / Caller class names observed in memory, most recent first.
+  List<String> get callerClassNames {
+    final seen = <String>{};
+    final result = <String>[];
+    for (final event in events) {
+      final cls = event.caller?.primary.cleanClassName ?? '';
+      if (cls.isNotEmpty && seen.add(cls)) {
+        result.add(cls);
+      }
+    }
+    return List<String>.unmodifiable(result);
+  }
+
   /// Dynamically updates retention limits and evicts overflow immediately.
   void updateLimits({int? maxRequests, int? maxConsoleLogs}) {
     var eventsChanged = false;

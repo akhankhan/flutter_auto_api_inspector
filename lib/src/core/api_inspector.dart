@@ -50,6 +50,7 @@ class ApiInspector {
     ApiInspectorConfig config = const ApiInspectorConfig(),
     void Function(String message)? consoleOutputSink,
   }) {
+    CallerResolver.registerHostStackTrace(StackTrace.current);
     if (_runtime == null || consoleOutputSink != null) {
       _runtime?.dispose();
       _runtime = InspectorInitializer(
@@ -338,6 +339,7 @@ class ApiInspector {
 
   /// Disposes hooks and resets state (primarily intended for automated tests).
   static void dispose() {
+    CallerResolver.resetDetectedHostPackage();
     _runtime?.dispose();
     _runtime = null;
     _rootObserver = null;

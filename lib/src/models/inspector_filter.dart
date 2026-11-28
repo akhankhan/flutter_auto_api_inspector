@@ -37,6 +37,7 @@ class InspectorFilter {
   const InspectorFilter({
     this.searchQuery = '',
     this.screenName,
+    this.callerClassName,
     this.methods = const <String>{},
     this.statusGroup = StatusFilterGroup.all,
     this.statusCode,
@@ -48,6 +49,7 @@ class InspectorFilter {
 
   final String searchQuery;
   final String? screenName;
+  final String? callerClassName;
   final Set<String> methods;
   final StatusFilterGroup statusGroup;
   final int? statusCode;
@@ -59,6 +61,7 @@ class InspectorFilter {
   bool get hasActiveFilters =>
       searchQuery.trim().isNotEmpty ||
       (screenName != null && screenName!.isNotEmpty) ||
+      (callerClassName != null && callerClassName!.isNotEmpty) ||
       methods.isNotEmpty ||
       statusGroup != StatusFilterGroup.all ||
       statusCode != null ||
@@ -75,6 +78,13 @@ class InspectorFilter {
         screenName!.isNotEmpty &&
         event.screenName != screenName) {
       return false;
+    }
+
+    if (callerClassName != null && callerClassName!.isNotEmpty) {
+      final eventCls = event.caller?.primary.cleanClassName ?? '';
+      if (eventCls != callerClassName) {
+        return false;
+      }
     }
 
     if (methods.isNotEmpty && !methods.contains(event.method.toUpperCase())) {
@@ -156,6 +166,8 @@ class InspectorFilter {
     String? searchQuery,
     String? screenName,
     bool clearScreenName = false,
+    String? callerClassName,
+    bool clearCallerClassName = false,
     Set<String>? methods,
     StatusFilterGroup? statusGroup,
     int? statusCode,
@@ -171,6 +183,9 @@ class InspectorFilter {
     return InspectorFilter(
       searchQuery: searchQuery ?? this.searchQuery,
       screenName: clearScreenName ? null : (screenName ?? this.screenName),
+      callerClassName: clearCallerClassName
+          ? null
+          : (callerClassName ?? this.callerClassName),
       methods: methods ?? this.methods,
       statusGroup: statusGroup ?? this.statusGroup,
       statusCode: clearStatusCode ? null : (statusCode ?? this.statusCode),

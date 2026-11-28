@@ -28,6 +28,7 @@ class ApiInspectorConfig {
     this.showResponseBody = true,
     this.enableScreenTracking = true,
     this.enableCallerTracking = true,
+    this.hostPackageName,
     this.ignoredCallerClasses = const <String>[],
     this.callerExtraKey = defaultCallerExtraKey,
     this.trackPopupRoutes = false,
@@ -129,6 +130,12 @@ class ApiInspectorConfig {
   /// that triggered the API call (including IDE-clickable `file.dart:line` links).
   final bool enableCallerTracking;
 
+  /// Optional Dart package name of the host application (e.g. `'my_app'`).
+  /// Auto-detected automatically at `ApiInspector.initialize()` time so
+  /// third-party pub plugins (`package_info_plus`, `shared_preferences`, etc.)
+  /// never pollute caller badges.
+  final String? hostPackageName;
+
   /// Optional list of shared HTTP wrapper class names (e.g. `['MyApiClient']`)
   /// to treat as service wrappers so their upstream Controller is promoted as
   /// the primary caller.
@@ -227,6 +234,7 @@ class ApiInspectorConfig {
     bool? showResponseBody,
     bool? enableScreenTracking,
     bool? enableCallerTracking,
+    String? hostPackageName,
     List<String>? ignoredCallerClasses,
     String? callerExtraKey,
     bool? trackPopupRoutes,
@@ -265,6 +273,7 @@ class ApiInspectorConfig {
       showResponseBody: showResponseBody ?? this.showResponseBody,
       enableScreenTracking: enableScreenTracking ?? this.enableScreenTracking,
       enableCallerTracking: enableCallerTracking ?? this.enableCallerTracking,
+      hostPackageName: hostPackageName ?? this.hostPackageName,
       ignoredCallerClasses: ignoredCallerClasses ?? this.ignoredCallerClasses,
       callerExtraKey: callerExtraKey ?? this.callerExtraKey,
       trackPopupRoutes: trackPopupRoutes ?? this.trackPopupRoutes,

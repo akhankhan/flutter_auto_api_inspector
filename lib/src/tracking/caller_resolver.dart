@@ -14,6 +14,35 @@ class CallerResolver {
 
   static final Object _zoneCallerKey = Object();
   static final Object _zoneStackKey = Object();
+  static String? _detectedHostPackage;
+
+  /// Auto-detects the host application's Dart `package:<name>` from the call
+  /// stack of `ApiInspector.initialize()` so all external pub.dev plugins are
+  /// automatically excluded from caller badges.
+  static void registerHostStackTrace(StackTrace stack) {
+    final raw = stack.toString();
+    // Do not lock host package during `flutter test` runs so multi-file/example
+    // test suites can freely exercise any `package:` URI.
+    if (raw.contains('package:flutter_test/') ||
+        raw.contains('package:test_api/')) {
+      return;
+    }
+    for (final line in raw.split('\n').take(25)) {
+      final pkg = _extractPackageNameFromLine(line);
+      if (pkg != null && !_isKnownExternalPackage(pkg)) {
+        _detectedHostPackage = pkg;
+        return;
+      }
+    }
+  }
+
+  /// Resets auto-detected host package (used in automated tests).
+  static void resetDetectedHostPackage() {
+    _detectedHostPackage = null;
+  }
+
+  /// Currently detected host application package name, if known.
+  static String? get detectedHostPackage => _detectedHostPackage;
 
   /// Runs [body] inside a Zone that tags all HTTP requests started within it
   /// (including across `async`/`await`) with a custom [callerLabel].
@@ -117,6 +146,9 @@ class CallerResolver {
         .map((c) => c.trim().toLowerCase())
         .where((c) => c.isNotEmpty)
         .toSet();
+    final effectiveHostPkg = (config.hostPackageName?.trim().isNotEmpty == true)
+        ? config.hostPackageName!.trim()
+        : _detectedHostPackage;
 
     void collectFrom(StackTrace? trace) {
       if (trace == null || appFrames.length >= maxChainDepth) return;
@@ -133,6 +165,7 @@ class CallerResolver {
         final frame = parseFrame(
           line,
           ignoredClassesLower: ignoredClassesLower,
+          hostPackageName: effectiveHostPkg,
         );
         if (frame == null) continue;
 
@@ -235,6 +268,7 @@ class CallerResolver {
   static CallerFrame? parseFrame(
     String line, {
     Set<String> ignoredClassesLower = const <String>{},
+    String? hostPackageName,
   }) {
     String? rawSymbol;
     String? rawUri;
@@ -270,7 +304,7 @@ class CallerResolver {
       return null;
     }
 
-    if (_isIgnoredUri(rawUri)) {
+    if (_isIgnoredUri(rawUri, hostPackageName: hostPackageName)) {
       return null;
     }
 
@@ -311,7 +345,61 @@ class CallerResolver {
     );
   }
 
-  static bool _isIgnoredUri(String uri) {
+  static String? _extractPackageNameFromLine(String line) {
+    final pkgMatch =
+        RegExp(r'(?:package:|packages/)([A-Za-z0-9_]+)/').firstMatch(line);
+    return pkgMatch?.group(1);
+  }
+
+  static bool _isKnownExternalPackage(String pkg) {
+    final p = pkg.toLowerCase();
+    if (p == 'flutter_auto_api_inspector') return true;
+    if (p == 'flutter' || p == 'flutter_test' || p == 'dio' || p == 'http') {
+      return true;
+    }
+    if (p.endsWith('_plus') ||
+        p.endsWith('_platform_interface') ||
+        p.endsWith('_web') ||
+        p.endsWith('_android') ||
+        p.endsWith('_ios') ||
+        p.startsWith('flutter_') && !p.endsWith('_example') ||
+        p.startsWith('firebase_') ||
+        p.startsWith('cloud_') ||
+        p.startsWith('google_')) {
+      return true;
+    }
+    const commonThirdParty = <String>{
+      'async',
+      'bloc',
+      'cached_network_image',
+      'collection',
+      'connectivity_plus',
+      'dio_web_adapter',
+      'equatable',
+      'geolocator',
+      'get',
+      'go_router',
+      'http_parser',
+      'image_picker',
+      'intl',
+      'meta',
+      'package_info_plus',
+      'path_provider',
+      'permission_handler',
+      'provider',
+      'riverpod',
+      'rxdart',
+      'shared_preferences',
+      'sizer',
+      'sqflite',
+      'stack_trace',
+      'url_launcher',
+      'webview_flutter',
+    };
+    return commonThirdParty.contains(p);
+  }
+
+  static bool _isIgnoredUri(String uri, {String? hostPackageName}) {
     final lower = uri.toLowerCase();
     for (final prefix in _ignoredUriPrefixes) {
       if (lower.startsWith(prefix)) return true;
@@ -321,9 +409,21 @@ class CallerResolver {
         lower.contains('/.pub-cache/')) {
       return true;
     }
-    // Reject unmapped minified Web bundle frames that carry no Dart source path
     if (lower.endsWith('main.dart.js') || lower.endsWith('dart_sdk.js')) {
       return true;
+    }
+    // Check `package:<pkg>/...` frames against detected host package & known 3P plugins
+    if (uri.startsWith('package:')) {
+      final slash = uri.indexOf('/');
+      if (slash > 'package:'.length) {
+        final pkg = uri.substring('package:'.length, slash);
+        if (_isKnownExternalPackage(pkg)) return true;
+        if (hostPackageName != null &&
+            hostPackageName.isNotEmpty &&
+            pkg != hostPackageName) {
+          return true;
+        }
+      }
     }
     return false;
   }

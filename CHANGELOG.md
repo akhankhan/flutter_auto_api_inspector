@@ -1,3 +1,10 @@
+## 1.2.2
+
+- **Major Caller Readability & UX Upgrade**:
+  - **Auto Host-Package Filtering**: Automatically detects the host app's `package:<name>` at `ApiInspector.initialize()` and excludes third-party pub plugins (`package_info_plus`, `shared_preferences`, `connectivity_plus`, etc.) so only your own project's Controllers and Screens appear.
+  - **Clean 3-Row Source Strip on Request Cards**: Redesigned `InspectorRequestTile` with a scannable `📱 Screen › ⚡ Controller.method()  file.dart:line` origin strip and smart `AppStartup` / UI class inference instead of `UnknownScreen`.
+  - **Visual Call-Flow Timeline & Controller Dropdown**: Upgraded `CALLER & UI ORIGIN` in Request Details into a visual `UI Screen → Controller → API Service` stepper and added an `All Controllers` filter dropdown.
+
 ## 1.2.1
 
 - **Flutter 3.50+ Web (`dartdevc-canary`) Stack & Filter UX Fix**:

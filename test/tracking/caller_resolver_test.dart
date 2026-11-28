@@ -195,6 +195,22 @@ package:focussubs/view/auth/login.dart 95:14                        <fn>
         canaryCaller.ideLocation,
         'package:focussubs/controller/authController.dart:412:18',
       );
+
+      // Filters out 3rd-party plugins (`package_info_plus`) so host UI/Controller wins:
+      final pluginPollutedTrace = StackTrace.fromString('''
+package:package_info_plus/package_info_plus.dart 97:12              fromPlatform
+package:focussubs/view/auth/splash.dart 48:11                       [gettingAVersion]
+''');
+      final cleanCaller = CallerResolver.resolve(
+        config: const ApiInspectorConfig(
+          enabled: true,
+          hostPackageName: 'focussubs',
+        ),
+        primaryStack: pluginPollutedTrace,
+      );
+      expect(cleanCaller, isNotNull);
+      expect(cleanCaller!.displayLabel, 'Splash.gettingAVersion');
+      expect(cleanCaller.shortLocation, 'splash.dart:48');
     });
   });
 
