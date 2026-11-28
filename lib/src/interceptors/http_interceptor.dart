@@ -26,6 +26,7 @@ class ApiInspectorHttpClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     String? eventId;
+    final callerStack = StackTrace.current;
 
     try {
       dynamic requestBody;
@@ -72,6 +73,7 @@ class ApiInspectorHttpClient extends http.BaseClient {
         isMultipart: isMultipart,
         files: files,
         clientType: 'http',
+        sourceStackTrace: callerStack,
       );
     } catch (_) {
       // Never fail outgoing requests due to inspector capture errors.

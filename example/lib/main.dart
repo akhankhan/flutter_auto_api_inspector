@@ -67,6 +67,58 @@ class DemoApiService {
   );
 }
 
+/// Example Controller demonstrating automatic Controller + UI Screen caller
+/// detection (`HomeController.fetchDashboardFeed` <- `HomeScreen`).
+class HomeController {
+  const HomeController();
+
+  Future<void> fetchDashboardFeed() async {
+    await Future.wait<void>(<Future<void>>[
+      DemoApiService.instance.dio.get<dynamic>(
+        '/api/home',
+        queryParameters: <String, dynamic>{'locale': 'en', 'currency': 'USD'},
+      ),
+      DemoApiService.instance.dio.get<dynamic>('/api/categories'),
+    ]);
+  }
+
+  Future<void> prefetchUserAndOrders() async {
+    await Future.wait<void>(<Future<void>>[
+      // Priority 2: Automatically routed to ProfileScreen via config.screenRules!
+      DemoApiService.instance.dio.get<dynamic>('/api/profile'),
+      // Priority 1: Explicitly routed to OrdersScreen via per-request override!
+      DemoApiService.instance.dio.get<dynamic>(
+        '/api/orders',
+        options: ApiInspector.screenOptions('OrdersScreen'),
+      ),
+    ]);
+  }
+}
+
+/// Example Controller for `CategoriesScreen` demonstrating automatic
+/// `CategoriesController` + `CategoriesScreen` UI origin tracking.
+class CategoriesController {
+  const CategoriesController();
+
+  Future<List<Response<dynamic>>> fetchCategoriesBundle() {
+    return Future.wait<Response<dynamic>>(<Future<Response<dynamic>>>[
+      DemoApiService.instance.dio.get<dynamic>(
+        '/api/categories/featured',
+        queryParameters: <String, dynamic>{'active': true},
+      ),
+      DemoApiService.instance.dio.get<dynamic>(
+        '/api/categories',
+        queryParameters: <String, dynamic>{'includeCounts': true},
+      ),
+    ]);
+  }
+
+  Future<Response<dynamic>> fetchCategoryItems(Object? id) {
+    return DemoApiService.instance.dio
+        .get<dynamic>('/api/categories/$id/items');
+  }
+}
+
 class DemoShopApp extends StatelessWidget {
   const DemoShopApp({super.key});
 
@@ -105,21 +157,16 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final HomeController _controller = const HomeController();
   String _status = 'Tap any button below, then tap the floating "API" pill.';
 
   Future<void> _runHomeDashboardApis() async {
     setState(() => _status = 'Loading home feed + banners (Dio)...');
     // ignore: avoid_print
     print('HomeScreen: Loading home feed & featured banners');
-    await Future.wait<void>(<Future<void>>[
-      DemoApiService.instance.dio.get<dynamic>(
-        '/api/home',
-        queryParameters: <String, dynamic>{'locale': 'en', 'currency': 'USD'},
-      ),
-      DemoApiService.instance.dio.get<dynamic>('/api/categories'),
-    ]);
+    await _controller.fetchDashboardFeed();
     if (!mounted) return;
-    setState(() => _status = 'Captured 2 GET requests under HomeScreen!');
+    setState(() => _status = 'Captured 2 GET requests via HomeController!');
   }
 
   Future<void> _runLivePublicApi() async {
@@ -152,15 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
       () => _status =
           'Prefetching Profile (URL rule) & Orders (per-request override) from HomeScreen...',
     );
-    await Future.wait<void>(<Future<void>>[
-      // Priority 2: Automatically routed to ProfileScreen via config.screenRules!
-      DemoApiService.instance.dio.get<dynamic>('/api/profile'),
-      // Priority 1: Explicitly routed to OrdersScreen via per-request override!
-      DemoApiService.instance.dio.get<dynamic>(
-        '/api/orders',
-        options: ApiInspector.screenOptions('OrdersScreen'),
-      ),
-    ]);
+    await _controller.prefetchUserAndOrders();
     if (!mounted) return;
     setState(
       () => _status =
@@ -278,6 +317,7 @@ class CategoriesScreen extends StatefulWidget {
 }
 
 class _CategoriesScreenState extends State<CategoriesScreen> {
+  final CategoriesController _controller = const CategoriesController();
   bool _loading = true;
   String? _error;
   Map<String, dynamic>? _featuredBanner;
@@ -290,7 +330,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
   void initState() {
     super.initState();
     // Automatically fetches data as soon as the user navigates to this screen.
-    // ApiInspector automatically captures these calls under "CategoriesScreen".
+    // ApiInspector captures both "CategoriesScreen" AND "CategoriesController.fetchCategoriesBundle".
     unawaited(_loadCategories());
   }
 
@@ -300,17 +340,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       _error = null;
     });
     try {
-      final responses =
-          await Future.wait<Response<dynamic>>(<Future<Response<dynamic>>>[
-        DemoApiService.instance.dio.get<dynamic>(
-          '/api/categories/featured',
-          queryParameters: <String, dynamic>{'active': true},
-        ),
-        DemoApiService.instance.dio.get<dynamic>(
-          '/api/categories',
-          queryParameters: <String, dynamic>{'includeCounts': true},
-        ),
-      ]);
+      final responses = await _controller.fetchCategoriesBundle();
 
       final featuredData = responses[0].data as Map<String, dynamic>;
       final categoriesData = responses[1].data as Map<String, dynamic>;
@@ -342,9 +372,7 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
       _selectedCategoryItems = <Map<String, dynamic>>[];
     });
     try {
-      final response = await DemoApiService.instance.dio.get<dynamic>(
-        '/api/categories/$id/items',
-      );
+      final response = await _controller.fetchCategoryItems(id);
       final data = response.data as Map<String, dynamic>;
       final items = (data['items'] as List<dynamic>? ?? <dynamic>[])
           .cast<Map<String, dynamic>>();

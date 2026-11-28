@@ -55,8 +55,15 @@ class _InspectorIoHttpClient implements HttpClient {
 
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) async {
+    final callerStack = StackTrace.current;
     final request = await _inner.openUrl(method, url);
-    return _InspectorIoHttpClientRequest(request, method, url, _eventManager);
+    return _InspectorIoHttpClientRequest(
+      request,
+      method,
+      url,
+      _eventManager,
+      callerStack,
+    );
   }
 
   @override
@@ -66,9 +73,16 @@ class _InspectorIoHttpClient implements HttpClient {
     int port,
     String path,
   ) async {
+    final callerStack = StackTrace.current;
     final request = await _inner.open(method, host, port, path);
     final uri = Uri(scheme: 'http', host: host, port: port, path: path);
-    return _InspectorIoHttpClientRequest(request, method, uri, _eventManager);
+    return _InspectorIoHttpClientRequest(
+      request,
+      method,
+      uri,
+      _eventManager,
+      callerStack,
+    );
   }
 
   @override
@@ -200,12 +214,14 @@ class _InspectorIoHttpClientRequest implements HttpClientRequest {
     this._method,
     this._uri,
     this._eventManager,
+    this._sourceStackTrace,
   );
 
   final HttpClientRequest _inner;
   final String _method;
   final Uri _uri;
   final ApiEventManager _eventManager;
+  final StackTrace _sourceStackTrace;
   final List<int> _bodyBuffer = <int>[];
   bool _bodyOverflow = false;
 
@@ -268,6 +284,8 @@ class _InspectorIoHttpClientRequest implements HttpClientRequest {
         body: body,
         sizeBytes: _bodyBuffer.isNotEmpty ? _bodyBuffer.length : null,
         clientType: 'dart:io',
+        sourceStackTrace: _sourceStackTrace,
+        fallbackStackTrace: StackTrace.current,
       );
     }
 

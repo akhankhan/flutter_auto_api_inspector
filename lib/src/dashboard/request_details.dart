@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../core/api_inspector.dart';
 import '../models/api_error.dart';
 import '../models/api_event.dart';
+import '../models/caller_info.dart';
 import '../utils/duration_formatter.dart';
 import '../utils/json_formatter.dart';
 import 'inspector_theme.dart';
@@ -158,6 +159,22 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
                       color: p.teal,
                       palette: p,
                     ),
+                  if (event.caller != null)
+                    _MetaChip(
+                      icon: Icons.code_rounded,
+                      text: event.caller!.displayLabel,
+                      color: p.accent,
+                      palette: p,
+                    ),
+                  if (event.caller?.uiDisplayLabel != null &&
+                      event.caller!.uiDisplayLabel !=
+                          event.caller!.displayLabel)
+                    _MetaChip(
+                      icon: Icons.widgets_outlined,
+                      text: 'UI: ${event.caller!.uiDisplayLabel}',
+                      color: p.purple,
+                      palette: p,
+                    ),
                   _MetaChip(
                     icon: Icons.http,
                     text: event.request.clientType,
@@ -280,112 +297,306 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
 
   Widget _buildOverviewTab(ApiEvent event, InspectorPalette p) {
     final isSlow = event.isSlow(widget.slowThreshold);
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(12),
-      children: <Widget>[
-        if (event.error != null) ...<Widget>[
-          Container(
-            padding: const EdgeInsets.all(12),
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              color: p.error.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: p.error.withValues(alpha: 0.4)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Icon(Icons.error_outline, color: p.error, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        event.error!.category.label,
-                        style: TextStyle(
-                          color: p.error,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          if (event.error != null) ...<Widget>[
+            Container(
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: p.error.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: p.error.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(Icons.error_outline, color: p.error, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          event.error!.category.label,
+                          style: TextStyle(
+                            color: p.error,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      SelectableText(
-                        event.error!.message,
-                        style: TextStyle(color: p.textPrimary, fontSize: 12),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        SelectableText(
+                          event.error!.message,
+                          style: TextStyle(color: p.textPrimary, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (event.caller != null) ...<Widget>[
+            _buildCallerOriginCard(event, p),
+            const SizedBox(height: 12),
+          ],
+          _InfoSection(
+            title: 'REQUEST SUMMARY',
+            palette: p,
+            rows: <MapEntry<String, String>>[
+              MapEntry<String, String>('Request ID', event.id),
+              MapEntry<String, String>('Screen Name', event.screenName),
+              if (event.isPrefetched)
+                MapEntry<String, String>(
+                  'Triggered From',
+                  '${event.triggeredFromScreen} (Prefetched)',
+                ),
+              MapEntry<String, String>(
+                'Screen Resolution',
+                event.screenSource.label,
+              ),
+              if (event.routePath != null)
+                MapEntry<String, String>('Route Path', event.routePath!),
+              MapEntry<String, String>('Method', event.method),
+              MapEntry<String, String>('URL', event.url),
+              MapEntry<String, String>(
+                  'Client Adapter', event.request.clientType),
+              MapEntry<String, String>(
+                'Started At',
+                DurationFormatter.formatDateTime(event.timestamp),
+              ),
+              if (event.request.contentType != null)
+                MapEntry<String, String>(
+                  'Request Content-Type',
+                  event.request.contentType!,
+                ),
+              MapEntry<String, String>(
+                'Request Size',
+                JsonFormatter.formatBytes(event.request.sizeBytes),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          _InfoSection(
+            title: 'RESPONSE & PERFORMANCE',
+            palette: p,
+            rows: <MapEntry<String, String>>[
+              MapEntry<String, String>(
+                  'Status', event.status.name.toUpperCase()),
+              MapEntry<String, String>(
+                'HTTP Status Code',
+                event.statusCode != null
+                    ? '${event.statusCode} ${event.response?.statusMessage ?? ''}'
+                        .trim()
+                    : '-',
+              ),
+              MapEntry<String, String>(
+                'Duration',
+                '${DurationFormatter.formatDuration(event.duration)}${isSlow ? ' (Slow)' : ''}',
+              ),
+              if (event.response?.contentType != null)
+                MapEntry<String, String>(
+                  'Response Content-Type',
+                  event.response!.contentType!,
+                ),
+              MapEntry<String, String>(
+                'Response Size',
+                JsonFormatter.formatBytes(event.response?.sizeBytes),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCallerOriginCard(ApiEvent event, InspectorPalette p) {
+    final caller = event.caller!;
+    final rows = <MapEntry<String, String>>[
+      MapEntry<String, String>(
+        caller.controllerFrame != null
+            ? 'Controller / Logic'
+            : 'Primary Caller',
+        caller.displayLabel,
+      ),
+      if (caller.uiFrame != null)
+        MapEntry<String, String>(
+          'UI Widget Trigger',
+          '${caller.uiFrame!.displayMember}'
+              '${caller.uiFrame!.shortLocation.isNotEmpty ? ' (${caller.uiFrame!.shortLocation})' : ''}',
+        )
+      else
+        MapEntry<String, String>('Active UI Screen', event.screenName),
+      if (caller.serviceFrame != null)
+        MapEntry<String, String>(
+          'API Service / Wrapper',
+          '${caller.serviceFrame!.displayMember}'
+              '${caller.serviceFrame!.shortLocation.isNotEmpty ? ' (${caller.serviceFrame!.shortLocation})' : ''}',
+        ),
+      if (caller.ideLocation.isNotEmpty)
+        MapEntry<String, String>('Source File & Line', caller.ideLocation),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: p.accent.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 9, 10, 8),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.code_rounded, size: 15, color: p.accent),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'CALLER & UI ORIGIN',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.6,
+                      color: p.accent,
+                    ),
                   ),
                 ),
+                if (caller.ideLocation.isNotEmpty)
+                  _ActionChip(
+                    icon: _feedbackLabel == 'Location'
+                        ? Icons.check
+                        : Icons.copy_rounded,
+                    label: _feedbackLabel == 'Location'
+                        ? 'Copied Path'
+                        : 'Copy File:Line',
+                    palette: p,
+                    onTap: () =>
+                        _copyWithFeedback(caller.ideLocation, 'Location'),
+                  ),
               ],
             ),
           ),
+          Divider(height: 1, color: p.border),
+          ...rows.map(
+            (row) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  SizedBox(
+                    width: 132,
+                    child: Text(
+                      row.key,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: p.textMuted,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: SelectableText(
+                      row.value,
+                      style: InspectorPalette.monoStyle.copyWith(
+                        fontSize: 11.5,
+                        color: p.textPrimary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (caller.callChain.length > 1) ...<Widget>[
+            Divider(height: 1, color: p.border),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Call Chain (UI → Controller → API)',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w600,
+                      color: p.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ...caller.callChain.asMap().entries.map((entry) {
+                    final idx = entry.key + 1;
+                    final frame = entry.value;
+                    final roleColor = switch (frame.role) {
+                      CallerRole.uiWidget => p.purple,
+                      CallerRole.controller => p.accent,
+                      CallerRole.service => p.teal,
+                      CallerRole.other => p.textSecondary,
+                    };
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 2,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: <Widget>[
+                          Text(
+                            '$idx.',
+                            style: InspectorPalette.monoStyle.copyWith(
+                              fontSize: 10.5,
+                              color: p.textMuted,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: roleColor.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              frame.role.label,
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: roleColor,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            frame.displayMember,
+                            style: InspectorPalette.monoStyle.copyWith(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: p.textPrimary,
+                            ),
+                          ),
+                          if (frame.shortLocation.isNotEmpty)
+                            Text(
+                              '(${frame.shortLocation})',
+                              style: InspectorPalette.monoStyle.copyWith(
+                                fontSize: 10.5,
+                                color: p.textMuted,
+                              ),
+                            ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+          ],
         ],
-        _InfoSection(
-          title: 'REQUEST SUMMARY',
-          palette: p,
-          rows: <MapEntry<String, String>>[
-            MapEntry<String, String>('Request ID', event.id),
-            MapEntry<String, String>('Screen Name', event.screenName),
-            if (event.isPrefetched)
-              MapEntry<String, String>(
-                'Triggered From',
-                '${event.triggeredFromScreen} (Prefetched)',
-              ),
-            MapEntry<String, String>(
-              'Screen Resolution',
-              event.screenSource.label,
-            ),
-            if (event.routePath != null)
-              MapEntry<String, String>('Route Path', event.routePath!),
-            MapEntry<String, String>('Method', event.method),
-            MapEntry<String, String>('URL', event.url),
-            MapEntry<String, String>(
-                'Client Adapter', event.request.clientType),
-            MapEntry<String, String>(
-              'Started At',
-              DurationFormatter.formatDateTime(event.timestamp),
-            ),
-            if (event.request.contentType != null)
-              MapEntry<String, String>(
-                'Request Content-Type',
-                event.request.contentType!,
-              ),
-            MapEntry<String, String>(
-              'Request Size',
-              JsonFormatter.formatBytes(event.request.sizeBytes),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        _InfoSection(
-          title: 'RESPONSE & PERFORMANCE',
-          palette: p,
-          rows: <MapEntry<String, String>>[
-            MapEntry<String, String>('Status', event.status.name.toUpperCase()),
-            MapEntry<String, String>(
-              'HTTP Status Code',
-              event.statusCode != null
-                  ? '${event.statusCode} ${event.response?.statusMessage ?? ''}'
-                      .trim()
-                  : '-',
-            ),
-            MapEntry<String, String>(
-              'Duration',
-              '${DurationFormatter.formatDuration(event.duration)}${isSlow ? ' (Slow)' : ''}',
-            ),
-            if (event.response?.contentType != null)
-              MapEntry<String, String>(
-                'Response Content-Type',
-                event.response!.contentType!,
-              ),
-            MapEntry<String, String>(
-              'Response Size',
-              JsonFormatter.formatBytes(event.response?.sizeBytes),
-            ),
-          ],
-        ),
-      ],
+      ),
     );
   }
 
@@ -766,12 +977,16 @@ class _MetaChip extends StatelessWidget {
         children: <Widget>[
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 4),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 11,
-              color: palette.textSecondary,
-              fontWeight: FontWeight.w500,
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                color: palette.textSecondary,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],

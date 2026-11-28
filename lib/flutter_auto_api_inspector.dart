@@ -13,6 +13,7 @@ export 'src/interceptors/dio_interceptor.dart';
 export 'src/interceptors/http_interceptor.dart';
 
 // Tracking
+export 'src/tracking/caller_resolver.dart';
 export 'src/tracking/navigator_observer.dart';
 export 'src/tracking/route_context.dart';
 export 'src/tracking/screen_resolver.dart';
@@ -23,6 +24,7 @@ export 'src/models/api_error.dart';
 export 'src/models/api_event.dart';
 export 'src/models/api_request.dart';
 export 'src/models/api_response.dart';
+export 'src/models/caller_info.dart';
 export 'src/models/console_log_entry.dart';
 export 'src/models/inspector_filter.dart';
 

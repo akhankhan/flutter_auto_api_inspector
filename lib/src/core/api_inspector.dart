@@ -11,6 +11,7 @@ import '../overlay/inspector_overlay.dart';
 import '../services/api_event_manager.dart';
 import '../services/performance_monitor.dart';
 import '../services/request_storage.dart';
+import '../tracking/caller_resolver.dart';
 import '../tracking/navigator_observer.dart';
 import '../tracking/screen_resolver.dart';
 import '../tracking/screen_tracker.dart';
@@ -187,6 +188,30 @@ class ApiInspector {
     final mergedExtra = <String, dynamic>{
       if (base?.extra != null) ...base!.extra!,
       config.screenExtraKey: screenName,
+    };
+    return (base ?? Options()).copyWith(extra: mergedExtra);
+  }
+
+  /// Tags all HTTP requests started inside [body] (across Dio, `package:http`,
+  /// and `dart:io`, including `async`/`await`) with an explicit [callerLabel]
+  /// such as `'CheckoutController.submitOrder'`.
+  static R withCaller<R>(String callerLabel, R Function() body) {
+    return CallerResolver.runWithCaller<R>(callerLabel, body);
+  }
+
+  /// Captures the synchronous caller stack (Controller + UI Widget) before an
+  /// async gap (such as connectivity or token-refresh `await`s in a custom
+  /// `ApiProvider`) and preserves it across `await` boundaries on all platforms
+  /// including Flutter Web.
+  static R preserveCaller<R>(R Function() body) {
+    return CallerResolver.preserveCallerStack<R>(body);
+  }
+
+  /// Convenience helper returning Dio [Options] pre-tagged with [callerLabel].
+  static Options callerOptions(String callerLabel, {Options? base}) {
+    final mergedExtra = <String, dynamic>{
+      if (base?.extra != null) ...base!.extra!,
+      config.callerExtraKey: callerLabel,
     };
     return (base ?? Options()).copyWith(extra: mergedExtra);
   }

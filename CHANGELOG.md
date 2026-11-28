@@ -1,3 +1,11 @@
+## 1.2.0
+
+- **Automatic Controller & UI Caller Origin Tracking**:
+  - Automatically captures and classifies the originating **Controller / Bloc / Cubit / ViewModel / Notifier**, **UI Widget / Screen trigger**, and **Service / Repository wrapper** (`ApiProvider`, `Repository`) from the Dart call stack across **Mobile, Desktop, and Flutter Web** (`CallerResolver` + `CallerInfo`).
+  - **1-Click IDE File:Line Jump**: Prints clickable `[CALLER] Controller.method (package:app/.../controller.dart:line:col) | UI: Screen.method` links in VS Code and Android Studio Debug Console.
+  - **In-App Call Chain Visibility**: Displays compact Controller & UI caller badges on request tiles, a dedicated **CALLER & UI ORIGIN** card (`UI → Controller → API` chain + `Copy File:Line`) in Request Details, and instant search by Controller or filename.
+  - Added `enableCallerTracking`, `ignoredCallerClasses`, `ApiInspector.withCaller(...)`, and `ApiInspector.callerOptions(...)` for custom overrides.
+
 ## 1.1.3
 
 - **Android & iOS Mobile Emulator Showcase**:

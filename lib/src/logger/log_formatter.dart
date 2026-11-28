@@ -36,6 +36,16 @@ class LogFormatter {
       '$accent[API INSPECTOR]$reset Screen: ${event.screenName}$prefetchInfo '
       '$dim(${event.id} • ${event.request.clientType})$reset',
     );
+    if (event.caller != null) {
+      final caller = event.caller!;
+      final loc =
+          caller.ideLocation.isNotEmpty ? ' (${caller.ideLocation})' : '';
+      final uiInfo = (caller.uiDisplayLabel != null &&
+              caller.uiDisplayLabel != caller.displayLabel)
+          ? ' | UI: ${caller.uiDisplayLabel}'
+          : '';
+      buffer.writeln('$dim[CALLER]$reset ${caller.displayLabel}$loc$uiInfo');
+    }
 
     if (config.showRequest) {
       buffer.writeln('$accent[REQUEST]$reset ${event.method} ${event.url}');
@@ -84,6 +94,16 @@ class LogFormatter {
       '$statusColor[API INSPECTOR]$reset Screen: ${event.screenName}$prefetchInfo '
       '$dim(${event.id})$reset',
     );
+    if (event.caller != null) {
+      final caller = event.caller!;
+      final loc =
+          caller.ideLocation.isNotEmpty ? ' (${caller.ideLocation})' : '';
+      final uiInfo = (caller.uiDisplayLabel != null &&
+              caller.uiDisplayLabel != caller.displayLabel)
+          ? ' | UI: ${caller.uiDisplayLabel}'
+          : '';
+      buffer.writeln('$dim[CALLER]$reset ${caller.displayLabel}$loc$uiInfo');
+    }
     if (config.showRequest) {
       buffer.writeln('[REQUEST] ${event.method} ${event.url}');
     }

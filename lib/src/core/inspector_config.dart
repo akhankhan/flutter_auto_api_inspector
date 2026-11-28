@@ -27,6 +27,9 @@ class ApiInspectorConfig {
     this.showRequestBody = true,
     this.showResponseBody = true,
     this.enableScreenTracking = true,
+    this.enableCallerTracking = true,
+    this.ignoredCallerClasses = const <String>[],
+    this.callerExtraKey = defaultCallerExtraKey,
     this.trackPopupRoutes = false,
     this.enableDashboard = true,
     this.showFloatingButton = true,
@@ -53,6 +56,9 @@ class ApiInspectorConfig {
 
   /// Default Dio `RequestOptions.extra` key used for per-request screen tags.
   static const String defaultScreenExtraKey = 'inspector_screen';
+
+  /// Default Dio `RequestOptions.extra` key used for per-request caller tags.
+  static const String defaultCallerExtraKey = 'inspector_caller';
 
   /// Default HTTP header names automatically masked for security.
   static const List<String> defaultSensitiveHeaders = <String>[
@@ -117,6 +123,20 @@ class ApiInspectorConfig {
 
   /// Enables automatic screen tracking via [ApiInspectorNavigatorObserver].
   final bool enableScreenTracking;
+
+  /// Automatically captures the Dart call stack when a request starts to
+  /// identify both the **Controller / Bloc / ViewModel** and **UI Widget**
+  /// that triggered the API call (including IDE-clickable `file.dart:line` links).
+  final bool enableCallerTracking;
+
+  /// Optional list of shared HTTP wrapper class names (e.g. `['MyApiClient']`)
+  /// to treat as service wrappers so their upstream Controller is promoted as
+  /// the primary caller.
+  final List<String> ignoredCallerClasses;
+
+  /// Key inspected inside Dio `RequestOptions.extra` for per-request caller
+  /// overrides (defaults to `'inspector_caller'`).
+  final String callerExtraKey;
 
   /// Whether dialogs and bottom sheets (`PopupRoute`) update the active screen.
   /// Defaults to `false` so dropdowns/tooltips do not overwrite screen names.
@@ -206,6 +226,9 @@ class ApiInspectorConfig {
     bool? showRequestBody,
     bool? showResponseBody,
     bool? enableScreenTracking,
+    bool? enableCallerTracking,
+    List<String>? ignoredCallerClasses,
+    String? callerExtraKey,
     bool? trackPopupRoutes,
     bool? enableDashboard,
     bool? showFloatingButton,
@@ -241,6 +264,9 @@ class ApiInspectorConfig {
       showRequestBody: showRequestBody ?? this.showRequestBody,
       showResponseBody: showResponseBody ?? this.showResponseBody,
       enableScreenTracking: enableScreenTracking ?? this.enableScreenTracking,
+      enableCallerTracking: enableCallerTracking ?? this.enableCallerTracking,
+      ignoredCallerClasses: ignoredCallerClasses ?? this.ignoredCallerClasses,
+      callerExtraKey: callerExtraKey ?? this.callerExtraKey,
       trackPopupRoutes: trackPopupRoutes ?? this.trackPopupRoutes,
       enableDashboard: enableDashboard ?? this.enableDashboard,
       showFloatingButton: showFloatingButton ?? this.showFloatingButton,

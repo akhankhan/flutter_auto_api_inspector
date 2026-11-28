@@ -222,6 +222,57 @@ class InspectorRequestTile extends StatelessWidget {
                       ),
                     ),
                   ),
+                if (event.caller != null)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: p.accent.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(Icons.code_rounded, size: 11, color: p.accent),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: Text(
+                            event.caller!.badgeLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: InspectorPalette.monoStyle.copyWith(
+                              fontSize: 10,
+                              color: p.accent,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (event.caller?.uiDisplayLabel != null &&
+                    event.caller!.uiDisplayLabel != event.caller!.displayLabel)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: p.surfaceElevated,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: p.border.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: Text(
+                      'UI: ${event.caller!.uiDisplayLabel}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: InspectorPalette.monoStyle.copyWith(
+                        fontSize: 9.5,
+                        color: p.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
                 Text(
                   event.error != null
                       ? event.error!.category.label

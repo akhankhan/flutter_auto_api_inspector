@@ -4,6 +4,7 @@ import '../utils/curl_generator.dart';
 import 'api_error.dart';
 import 'api_request.dart';
 import 'api_response.dart';
+import 'caller_info.dart';
 
 /// Lifecycle status of a single tracked API request.
 enum ApiEventStatus {
@@ -52,6 +53,7 @@ class ApiEvent {
     this.triggeredFromScreen,
     this.screenSource = ScreenResolutionSource.activeRoute,
     this.routePath,
+    this.caller,
     this.response,
     this.error,
     this.duration,
@@ -72,6 +74,10 @@ class ApiEvent {
 
   /// Raw route path if available (e.g. `/orders/42`).
   final String? routePath;
+
+  /// Automatically captured Controller / Bloc / ViewModel and UI Widget call
+  /// origin from the Dart stack trace at request initiation time.
+  final CallerInfo? caller;
 
   /// Outgoing request data.
   final ApiRequestData request;
@@ -102,6 +108,8 @@ class ApiEvent {
       response?.headers ?? const <String, dynamic>{};
   dynamic get responseBody => response?.body;
   String? get errorMessage => error?.message;
+  String? get callerName => caller?.displayLabel;
+  String? get uiCallerName => caller?.uiDisplayLabel;
 
   bool get isPending => status == ApiEventStatus.pending;
   bool get isSuccess => status == ApiEventStatus.success;
@@ -130,6 +138,7 @@ class ApiEvent {
     String? triggeredFromScreen,
     ScreenResolutionSource? screenSource,
     String? routePath,
+    CallerInfo? caller,
     ApiRequestData? request,
     ApiResponseData? response,
     ApiErrorData? error,
@@ -143,6 +152,7 @@ class ApiEvent {
       triggeredFromScreen: triggeredFromScreen ?? this.triggeredFromScreen,
       screenSource: screenSource ?? this.screenSource,
       routePath: routePath ?? this.routePath,
+      caller: caller ?? this.caller,
       request: request ?? this.request,
       response: response ?? this.response,
       error: error ?? this.error,
@@ -160,6 +170,7 @@ class ApiEvent {
         'isPrefetched': isPrefetched,
         'screenSource': screenSource.name,
         if (routePath != null) 'routePath': routePath,
+        if (caller != null) 'caller': caller!.toJson(),
         'status': status.name,
         'timestamp': timestamp.toIso8601String(),
         if (duration != null) 'durationMs': duration!.inMilliseconds,

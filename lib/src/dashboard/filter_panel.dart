@@ -86,7 +86,8 @@ class _InspectorFilterPanelState extends State<InspectorFilterPanel> {
                     controller: _searchController,
                     style: TextStyle(color: p.textPrimary, fontSize: 13),
                     decoration: InputDecoration(
-                      hintText: 'Search URL, screen, status, or error...',
+                      hintText:
+                          'Search URL, screen, controller, file:line, or status...',
                       prefixIcon:
                           Icon(Icons.search, size: 17, color: p.textMuted),
                       suffixIcon: filter.searchQuery.isNotEmpty

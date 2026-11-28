@@ -40,6 +40,9 @@
 
 ## Key Features
 
+- **Automatic Controller & UI Caller Origin Tracking (`v1.2.0`)**:
+  - Automatically identifies **which Controller / Bloc / Cubit / ViewModel** (`PunchListController.getLists`) AND **which UI Widget** (`PunchListScreen.initState`) triggered every HTTP call — even through shared `ApiProvider` / `Repository` wrappers!
+  - Prints **1-click IDE jump links** (`package:my_app/controllers/order_controller.dart:112:24`) in VS Code & Android Studio Debug Console and renders the full `UI → Controller → API` call chain in Request Details.
 - **Screen-Wise API Grouping & Smart Prefetch Resolution**:
   - Automatically tracks Flutter navigation via `ApiInspector.navigatorObserver` (plus tabs via `ApiInspector.setCurrentScreen()`).
   - Captures route context at request *start* time so late responses stay bound to the originating screen even if the user navigates away.

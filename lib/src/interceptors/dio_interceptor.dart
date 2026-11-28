@@ -58,6 +58,16 @@ class ApiInspectorDioInterceptor extends Interceptor {
       final screenOverride =
           rawScreenOverride is String ? rawScreenOverride : null;
 
+      final callerKey = _eventManager.config.callerExtraKey;
+      final rawCallerOverride = options.extra[callerKey];
+      final callerOverride =
+          rawCallerOverride is String ? rawCallerOverride : null;
+
+      // Dio captures `sourceStackTrace` synchronously at `DioMixin.request`
+      // invocation before entering the asynchronous interceptor queue.
+      // ignore: invalid_use_of_internal_member
+      final dioSourceStack = options.sourceStackTrace;
+
       final eventId = _eventManager.recordRequestStart(
         url: options.uri.toString(),
         method: options.method,
@@ -69,6 +79,9 @@ class ApiInspectorDioInterceptor extends Interceptor {
         files: files,
         clientType: 'dio',
         screenNameOverride: screenOverride,
+        callerOverride: callerOverride,
+        sourceStackTrace: dioSourceStack,
+        fallbackStackTrace: StackTrace.current,
       );
 
       if (eventId != null) {

@@ -1244,6 +1244,18 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
           title: 'SCREEN RESOLUTION & PREFETCH RULES',
           palette: p,
           children: <Widget>[
+            SwitchListTile(
+              dense: true,
+              title: const Text('Track Controller & UI Caller Origin'),
+              subtitle: const Text(
+                'Captures Controller/Bloc + UI Widget stack chain & file:line',
+              ),
+              value: config.enableCallerTracking,
+              onChanged: (v) => ApiInspector.updateConfig(
+                config.copyWith(enableCallerTracking: v),
+              ),
+            ),
+            Divider(height: 1, color: p.border),
             Padding(
               padding: const EdgeInsets.all(12),
               child: Column(

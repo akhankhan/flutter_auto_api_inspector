@@ -36,5 +36,9 @@ void main() {
 
     final grouped = ApiInspector.storage.eventsGroupedByScreen();
     expect(grouped['CategoriesScreen']?.length, 2);
+    expect(
+      grouped['CategoriesScreen']!.first.callerName,
+      'CategoriesController.fetchCategoriesBundle',
+    );
   });
 }

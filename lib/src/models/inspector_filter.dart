@@ -127,11 +127,24 @@ class InspectorFilter {
           (event.statusCode?.toString() ?? '').contains(query);
       final matchesError =
           (event.errorMessage?.toLowerCase() ?? '').contains(query);
+      final caller = event.caller;
+      final matchesCaller = caller != null &&
+          (caller.displayLabel.toLowerCase().contains(query) ||
+              (caller.uiDisplayLabel?.toLowerCase().contains(query) ?? false) ||
+              (caller.serviceDisplayLabel?.toLowerCase().contains(query) ??
+                  false) ||
+              caller.ideLocation.toLowerCase().contains(query) ||
+              caller.callChain.any(
+                (f) =>
+                    f.displayMember.toLowerCase().contains(query) ||
+                    f.fileName.toLowerCase().contains(query),
+              ));
       if (!matchesUrl &&
           !matchesMethod &&
           !matchesScreen &&
           !matchesStatus &&
-          !matchesError) {
+          !matchesError &&
+          !matchesCaller) {
         return false;
       }
     }

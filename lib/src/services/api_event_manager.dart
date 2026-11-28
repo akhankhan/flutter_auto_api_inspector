@@ -8,6 +8,7 @@ import '../models/api_error.dart';
 import '../models/api_event.dart';
 import '../models/api_request.dart';
 import '../models/api_response.dart';
+import '../tracking/caller_resolver.dart';
 import '../tracking/screen_resolver.dart';
 import '../tracking/screen_tracker.dart';
 import '../utils/platform_utils.dart';
@@ -85,6 +86,9 @@ class ApiEventManager {
     List<MultipartFileMetadata> files = const <MultipartFileMetadata>[],
     String clientType = 'unknown',
     String? screenNameOverride,
+    String? callerOverride,
+    StackTrace? sourceStackTrace,
+    StackTrace? fallbackStackTrace,
     DateTime? timestamp,
   }) {
     if (!isCapturing) return null;
@@ -93,6 +97,13 @@ class ApiEventManager {
       _requestSequence++;
       final id = 'req_$_requestSequence';
       final startedAt = timestamp ?? DateTime.now();
+
+      final callerInfo = CallerResolver.resolve(
+        config: _config,
+        primaryStack: sourceStackTrace,
+        fallbackStack: fallbackStackTrace ?? StackTrace.current,
+        explicitCallerOverride: callerOverride,
+      );
 
       final routeContext =
           _config.enableScreenTracking ? screenTracker.captureContext() : null;
@@ -150,6 +161,7 @@ class ApiEventManager {
         triggeredFromScreen: resolution.triggeredFromScreen,
         screenSource: resolution.source,
         routePath: routeContext?.routePath,
+        caller: callerInfo,
         request: requestData,
         timestamp: startedAt,
         status: ApiEventStatus.pending,
