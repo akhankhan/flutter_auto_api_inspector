@@ -1,34 +1,51 @@
 # Flutter Auto API Inspector
 
+[![pub package](https://img.shields.io/pub/v/flutter_auto_api_inspector.svg)](https://pub.dev/packages/flutter_auto_api_inspector)
+[![pub points](https://img.shields.io/pub/points/flutter_auto_api_inspector)](https://pub.dev/packages/flutter_auto_api_inspector/score)
+[![likes](https://img.shields.io/pub/likes/flutter_auto_api_inspector)](https://pub.dev/packages/flutter_auto_api_inspector/score)
+[![CI](https://github.com/akhankhan/flutter_auto_api_inspector/actions/workflows/ci.yml/badge.svg)](https://github.com/akhankhan/flutter_auto_api_inspector/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
+
 **One Package. Complete API Visibility.**
 
-`flutter_auto_api_inspector` is a lightweight, pure Dart/Flutter network debugging toolkit that automatically monitors API requests, groups them by the Flutter screen that triggered them, masks sensitive credentials, prints structured Debug Console logs, and provides a responsive In-App API Inspector + Debug Console across **Android, iOS, and Web**.
+`flutter_auto_api_inspector` is a lightweight, zero-jank Dart/Flutter network debugging toolkit that automatically monitors HTTP API requests, **groups them by the Flutter screen that triggered them** (including prefetched calls!), masks sensitive credentials, prints structured Debug Console logs, and provides a responsive **In-App API Inspector + Debug Console** across **Android, iOS, Web, and Desktop**.
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/demo.gif" alt="Flutter Auto API Inspector Demo" width="100%" />
+</p>
+
+---
+
+## Visual Tour
+
+| Web & Desktop Side-Panel Dashboard | Screen-Wise API Grouping + Prefetch Badge |
+| :---: | :---: |
+| <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/web_side_panel.png" alt="Dashboard & Web Side Panel" width="100%" /> | <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/screens_grouping.png" alt="Screen-Wise API Grouping" width="100%" /> |
+| **Virtualized JSON Tree & Token Masking** | **Live In-App Debug Console** |
+| <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/json_tree_viewer.png" alt="JSON Tree Viewer & Sensitive Masking" width="100%" /> | <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/debug_console.png" alt="In-App Debug Console" width="100%" /> |
 
 ---
 
 ## Key Features
 
-- **Screen-Wise API Grouping**: Automatically tracks Flutter navigation via `ApiInspector.navigatorObserver` (and supports tabs via `ApiInspector.setCurrentScreen()`). Captures route context at request *start* time so late responses stay bound to the originating screen even if the user navigates away.
-- **Multi-Client Interception**:
+- **Screen-Wise API Grouping & Smart Prefetch Resolution**:
+  - Automatically tracks Flutter navigation via `ApiInspector.navigatorObserver` (plus tabs via `ApiInspector.setCurrentScreen()`).
+  - Captures route context at request *start* time so late responses stay bound to the originating screen even if the user navigates away.
+  - **3-Level Prefetch Priority Chain**: Per-request override (`ApiInspector.screenOptions` / `ApiInspector.withScreen`) → URL mapping rules (`screenRules`) → Active Route, complete with a **`Prefetched from <Screen>`** badge!
+- **Multi-Client, Non-Blocking Interception**:
   - **Mode A (Dio)**: `ApiInspector.attachDio(dio)`
-  - **Mode B (`package:http`)**: `ApiInspector.attachHttp(http.Client())`
+  - **Mode B (`package:http`)**: `ApiInspector.attachHttp(http.Client())` (uses a non-blocking passive stream tee — `0ms` header delay!)
   - **Mode C (Managed Dio)**: `ApiInspector.createDio()`
   - **Optional Zero-Config Mobile (`dart:io`)**: `enableHttpOverrides: true` captures unattached `dart:io` calls on Android/iOS/Desktop (cleanly ignored on Web).
 - **IDE Debug Console + In-App Debug Console**:
-  - Structured, readable logs directly in VS Code / Android Studio Debug Console.
-  - Built-in **Console Tab** inside the In-App Inspector displaying live API logs, screen transitions, `debugPrint()`, `print()` (via `runWithConsoleCapture`), and `FlutterError` exceptions — even on standalone QA/Staging devices without a laptop!
-- **Interactive JSON Tree Viewer**:
-  - Pretty-printed collapsible/expandable objects and arrays.
-  - Live search across JSON keys and values with match counter and highlights.
-  - Switch between **Tree** and **Raw** views, plus one-tap **Copy JSON** and **Copy cURL**.
-- **Error Categorization & Performance Analytics**:
-  - Distinguishes HTTP non-2xx errors (`400`, `401`, `403`, `404`, `422`, `429`, `5xx`) from transport exceptions (Connection/Receive/Send Timeout, DNS Failure, SSL/TLS, Network Unavailable, Cancelled).
-  - Dashboard KPIs: Total, Success, Failed, Pending, Slow calls, Average & P95 duration, and per-screen health.
-- **Security-First & Performance-Safe**:
-  - Disabled automatically in release builds (`enabled: kDebugMode`).
-  - Automatic masking for sensitive headers (`Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`) and nested JSON keys (`password`, `token`, `access_token`, `refresh_token`, etc.) in memory, console logs, cURL, and JSON exports.
-  - Bounded in-memory FIFO storage (default 500 requests) and configurable body capture limit (default 1 MB).
-  - Zero disk persistence and zero remote uploads.
+  - Clean, colorized logs in VS Code / Android Studio Debug Console with O(maxChars) bounded previews.
+  - Built-in **Console Tab** inside the In-App Inspector displaying live API logs, screen transitions, `print()` (via `runWithConsoleCapture`), and custom `ApiInspector.log(...)` messages — even on standalone QA/TestFlight devices without a laptop!
+- **60–120 FPS Virtualized JSON Tree Viewer**:
+  - Flat virtualized `ListView.builder` renders multi-thousand-line JSON responses smoothly without UI freezes.
+  - Collapsible/expandable objects and arrays, live key/value search with match counter, **Tree / Raw** toggle, **Copy JSON**, and one-tap **Copy cURL**.
+- **Security-First & Release-Safe**:
+  - Automatically disabled in release builds (`enabled: kDebugMode`) — zero UI, zero logging, zero overhead in production APKs/IPAs.
+  - Recursive masking for sensitive headers (`Authorization`, `Cookie`, `Set-Cookie`, `X-Api-Key`) and JSON/query keys (`password`, `token`, `access_token`, `refresh_token`, etc.) across memory, console, cURL, and JSON exports.
 
 ---
 
@@ -43,6 +60,7 @@ flutter pub add flutter_auto_api_inspector
 ### 2. Initialize once in `main()`
 
 ```dart
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_auto_api_inspector/flutter_auto_api_inspector.dart';
 
@@ -51,9 +69,8 @@ void main() {
 
   ApiInspector.initialize(
     config: const ApiInspectorConfig(
-      enabled: true, // Defaults to kDebugMode
+      enabled: kDebugMode, // Automatically OFF in Release builds!
       showConsoleLogs: true,
-      captureAppConsoleLogs: true,
       enableScreenTracking: true,
       enableDashboard: true,
       showFloatingButton: true,
@@ -62,7 +79,7 @@ void main() {
     ),
   );
 
-  // Optional: capture standard print() calls inside the In-App Console tab too
+  // Optional: mirror standard print() calls into the In-App Console tab
   ApiInspector.runWithConsoleCapture(() {
     runApp(const MyApp());
   });
@@ -112,7 +129,6 @@ When `HomeScreen` prefetches data for `ProfileScreen` or `OrdersScreen`, the ins
    await dio.get(
      '/api/profile',
      options: ApiInspector.screenOptions('ProfileScreen'),
-     // or: Options(extra: {'inspector_screen': 'ProfileScreen'})
    );
 
    // With package:http, Dio, or dart:io (Zone-scoped):
@@ -167,12 +183,13 @@ ApiInspector.initialize(
 
 | Platform | Status | Notes |
 | --- | --- | --- |
-| Android | Full | Full-screen inspector + draggable floating pill + optional `HttpOverrides` |
-| iOS | Full | Full-screen inspector + draggable floating pill + optional `HttpOverrides` |
-| Web | Full | Docked side-panel on wide viewports (app stays interactive!) + full-screen on mobile web. Browser CORS rules still apply normally. |
+| **Android** | Full | Full-screen inspector + draggable floating pill + optional `HttpOverrides` |
+| **iOS** | Full | Full-screen inspector + draggable floating pill + optional `HttpOverrides` |
+| **Web** | Full | Docked side-panel on wide viewports (host app stays interactive!) + full-screen on mobile web |
+| **macOS / Windows / Linux** | Full | Responsive side-panel & split-view inspection |
 
 ---
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+MIT License — Copyright (c) 2026 Muhammad Abid. See [LICENSE](LICENSE) for details.

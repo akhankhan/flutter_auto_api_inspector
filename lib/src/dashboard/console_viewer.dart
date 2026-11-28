@@ -343,13 +343,23 @@ class _InspectorConsoleViewerState extends State<InspectorConsoleViewer> {
                                         horizontal: 5,
                                         vertical: 2,
                                       ),
-                                      child: Text(
-                                        'Inspect →',
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: p.accent,
-                                        ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: <Widget>[
+                                          Text(
+                                            'Inspect',
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: p.accent,
+                                            ),
+                                          ),
+                                          Icon(
+                                            Icons.chevron_right,
+                                            size: 14,
+                                            color: p.accent,
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),

@@ -1,6 +1,6 @@
 name: flutter_auto_api_inspector
 description: "Automatic network monitoring, screen-based API debugging, interactive JSON viewer, and in-app Debug Console for Flutter across Android, iOS, and Web."
-version: 1.1.1
+version: 1.1.2
 homepage: https://github.com/akhankhan/flutter_auto_api_inspector
 repository: https://github.com/akhankhan/flutter_auto_api_inspector
 issue_tracker: https://github.com/akhankhan/flutter_auto_api_inspector/issues
@@ -11,6 +11,18 @@ topics:
   - inspector
   - dio
   - http
+
+screenshots:
+  - description: "Interactive walkthrough of Flutter Auto API Inspector across Dashboard, Screens, JSON Tree, and Console."
+    path: doc/screenshots/demo.gif
+  - description: "Responsive Web & Desktop docked side-panel with live Dashboard KPIs alongside your running Flutter app."
+    path: doc/screenshots/web_side_panel.png
+  - description: "Automatic screen-wise API grouping with smart Prefetched origin badges."
+    path: doc/screenshots/screens_grouping.png
+  - description: "Virtualized 60fps JSON Tree Viewer with automatic sensitive token masking and one-tap Copy cURL."
+    path: doc/screenshots/json_tree_viewer.png
+  - description: "Built-in In-App Debug Console mirroring structured API logs, navigation events, and app print() output."
+    path: doc/screenshots/debug_console.png
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

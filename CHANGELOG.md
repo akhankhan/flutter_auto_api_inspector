@@ -1,3 +1,9 @@
+## 1.1.2
+
+- **Visual Documentation & pub.dev Gallery**:
+  - Added animated walkthrough GIF, high-DPI feature screenshots (Web Side-Panel Dashboard, Screen-Wise Grouping with Prefetch badges, Virtualized JSON Tree Viewer with masked tokens, and In-App Debug Console), status badges, and `pubspec.yaml` `screenshots:` gallery metadata.
+  - Replaced Unicode arrow glyph in Console `Inspect` button with `Icons.chevron_right` for crisp cross-platform rendering.
+
 ## 1.1.1
 
 - **Major Performance & Zero-Jank Overhaul (Web & Mobile)**:
