@@ -523,6 +523,7 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
               InspectorFilterPanel(
                 filter: controller.filter,
                 availableScreens: ApiInspector.storage.screenNames,
+                availableCallers: ApiInspector.storage.callerClassNames,
                 palette: p,
                 onChanged: controller.updateFilter,
               ),

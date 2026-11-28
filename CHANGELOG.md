@@ -1,3 +1,7 @@
+## 1.2.3
+
+- Wired `availableCallers` into `InspectorDashboard` so the `All Controllers` filter dropdown populates live in the `Requests` tab.
+
 ## 1.2.2
 
 - **Major Caller Readability & UX Upgrade**:

@@ -1,6 +1,6 @@
 name: flutter_auto_api_inspector
 description: "Automatic network monitoring, screen-based API debugging, interactive JSON viewer, and in-app Debug Console for Flutter across Android, iOS, and Web."
-version: 1.2.2
+version: 1.2.3
 homepage: https://github.com/akhankhan/flutter_auto_api_inspector
 repository: https://github.com/akhankhan/flutter_auto_api_inspector
 issue_tracker: https://github.com/akhankhan/flutter_auto_api_inspector/issues
