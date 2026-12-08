@@ -73,6 +73,7 @@ class ApiInspectorHttpClient extends http.BaseClient {
         isMultipart: isMultipart,
         files: files,
         clientType: 'http',
+        clientAdapter: this,
         sourceStackTrace: callerStack,
       );
     } catch (_) {

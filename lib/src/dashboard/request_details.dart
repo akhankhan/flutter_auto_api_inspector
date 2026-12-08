@@ -1,3 +1,5 @@
+import 'dart:async';
+
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -5,9 +7,11 @@ import 'package:flutter/services.dart';
 import '../core/api_inspector.dart';
 import '../models/api_error.dart';
 import '../models/api_event.dart';
+import '../models/replay_request.dart';
 import '../utils/duration_formatter.dart';
 import '../utils/json_formatter.dart';
 import 'inspector_theme.dart';
+import 'request_replay_editor.dart';
 import 'response_viewer.dart';
 
 /// Detailed request/response inspection screen with Overview, Request,
@@ -19,12 +23,14 @@ class InspectorRequestDetails extends StatefulWidget {
     required this.palette,
     required this.slowThreshold,
     this.onBack,
+    this.onSelectEvent,
   });
 
   final ApiEvent event;
   final InspectorPalette palette;
   final Duration slowThreshold;
   final VoidCallback? onBack;
+  final ValueChanged<String>? onSelectEvent;
 
   @override
   State<InspectorRequestDetails> createState() =>
@@ -35,6 +41,8 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   String? _feedbackLabel;
+  Timer? _feedbackTimer;
+  bool _isReplaying = false;
 
   @override
   void initState() {
@@ -43,20 +51,73 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
   }
 
   @override
+  void didUpdateWidget(covariant InspectorRequestDetails oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.event.id != widget.event.id) {
+      _isReplaying = false;
+    }
+  }
+
+  @override
   void dispose() {
+    _feedbackTimer?.cancel();
     _tabController.dispose();
     super.dispose();
   }
 
-  Future<void> _copyWithFeedback(String text, String label) async {
-    await Clipboard.setData(ClipboardData(text: text));
+  void _showTransientFeedback(String label) {
     if (!mounted) return;
+    _feedbackTimer?.cancel();
     setState(() => _feedbackLabel = label);
-    Future<void>.delayed(const Duration(seconds: 2), () {
+    _feedbackTimer = Timer(const Duration(seconds: 2), () {
       if (mounted && _feedbackLabel == label) {
         setState(() => _feedbackLabel = null);
       }
     });
+  }
+
+  Future<void> _copyWithFeedback(String text, String label) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    _showTransientFeedback(label);
+  }
+
+  Future<void> _replayImmediately() async {
+    if (_isReplaying) return;
+    setState(() => _isReplaying = true);
+    final result = await ApiInspector.replayEvent(widget.event);
+    if (!mounted) return;
+    setState(() => _isReplaying = false);
+
+    if (result.eventId != null) {
+      widget.onSelectEvent?.call(result.eventId!);
+      _showTransientFeedback(
+        result.statusCode != null
+            ? 'Replayed (${result.statusCode})'
+            : 'Replayed',
+      );
+    } else {
+      _showTransientFeedback('Replay failed');
+    }
+  }
+
+  Future<void> _openReplayEditor() async {
+    final result = await Navigator.of(context).push<ReplayResult>(
+      MaterialPageRoute<ReplayResult>(
+        builder: (_) => InspectorReplayEditor(
+          originalEvent: widget.event,
+          palette: widget.palette,
+        ),
+      ),
+    );
+    if (!mounted || result == null) return;
+    if (result.eventId != null) {
+      widget.onSelectEvent?.call(result.eventId!);
+      _showTransientFeedback(
+        result.statusCode != null
+            ? 'Replayed (${result.statusCode})'
+            : 'Replayed',
+      );
+    }
   }
 
   @override
@@ -80,60 +141,122 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  if (widget.onBack != null)
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: 'Back to list',
-                      icon: Icon(Icons.arrow_back,
-                          size: 18, color: p.textPrimary),
-                      onPressed: widget.onBack,
+              // Row 1: Back + Method + Status + Duration + Duplicate/Replay badges
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: <Widget>[
+                    if (widget.onBack != null) ...<Widget>[
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        tooltip: 'Back to list',
+                        icon: Icon(Icons.arrow_back,
+                            size: 18, color: p.textPrimary),
+                        onPressed: widget.onBack,
+                      ),
+                      const SizedBox(width: 4),
+                    ],
+                    _Badge(
+                      text: event.method,
+                      color: methodColor,
                     ),
-                  _Badge(
-                    text: event.method,
-                    color: methodColor,
-                  ),
-                  _Badge(
-                    text: event.isPending
-                        ? 'PENDING'
-                        : event.isCancelled
-                            ? 'CANCELLED'
-                            : (event.statusCode?.toString() ?? 'ERROR'),
-                    color: statusColor,
-                  ),
-                  _Badge(
-                    text: DurationFormatter.formatDuration(event.duration),
-                    color: isSlow ? p.warning : p.textMuted,
-                    icon: isSlow ? Icons.speed : null,
-                  ),
-                  _ActionChip(
-                    icon: _feedbackLabel == 'cURL'
-                        ? Icons.check
-                        : Icons.terminal_rounded,
-                    label: _feedbackLabel == 'cURL' ? 'Copied cURL' : 'cURL',
-                    palette: p,
-                    onTap: () => _copyWithFeedback(event.toCurl(), 'cURL'),
-                  ),
-                  _ActionChip(
-                    icon: _feedbackLabel == 'JSON'
-                        ? Icons.check
-                        : Icons.data_object,
-                    label: _feedbackLabel == 'JSON' ? 'Copied JSON' : 'Export',
-                    palette: p,
-                    onTap: () => _copyWithFeedback(
-                      ApiInspector.eventManager.exportEventAsJson(event),
-                      'JSON',
+                    const SizedBox(width: 6),
+                    _Badge(
+                      text: event.isPending
+                          ? 'PENDING'
+                          : event.isCancelled
+                              ? 'CANCELLED'
+                              : (event.statusCode?.toString() ?? 'ERROR'),
+                      color: statusColor,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    _Badge(
+                      text: DurationFormatter.formatDuration(event.duration),
+                      color: isSlow ? p.warning : p.textMuted,
+                      icon: isSlow ? Icons.speed : null,
+                    ),
+                    if (event.isDuplicate) ...<Widget>[
+                      const SizedBox(width: 6),
+                      _Badge(
+                        text: event.duplicateInfo!.badgeLabel,
+                        color: p.warning,
+                        icon: Icons.content_copy_rounded,
+                      ),
+                    ],
+                    if (event.isReplayed) ...<Widget>[
+                      const SizedBox(width: 6),
+                      _Badge(
+                        text: 'REPLAYED',
+                        color: p.accent,
+                        icon: Icons.replay_rounded,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 6),
+              // Row 2: Compact action toolbar (Replay, Edit & Replay, cURL, Export)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: <Widget>[
+                    if (ApiInspector.config.enableRequestReplay) ...<Widget>[
+                      _ActionChip(
+                        icon: _isReplaying
+                            ? Icons.hourglass_top_rounded
+                            : Icons.replay_rounded,
+                        label: _isReplaying
+                            ? 'Replaying...'
+                            : (_feedbackLabel != null &&
+                                    _feedbackLabel!.startsWith('Replayed')
+                                ? _feedbackLabel!
+                                : 'Replay'),
+                        palette: p,
+                        highlight: true,
+                        onTap: _isReplaying ? () {} : _replayImmediately,
+                      ),
+                      const SizedBox(width: 5),
+                      _ActionChip(
+                        icon: Icons.edit_outlined,
+                        label: 'Edit & Replay',
+                        palette: p,
+                        onTap: _openReplayEditor,
+                      ),
+                      const SizedBox(width: 5),
+                    ],
+                    _ActionChip(
+                      icon: _feedbackLabel == 'cURL'
+                          ? Icons.check
+                          : Icons.terminal_rounded,
+                      label: _feedbackLabel == 'cURL' ? 'Copied cURL' : 'cURL',
+                      palette: p,
+                      onTap: () => _copyWithFeedback(event.toCurl(), 'cURL'),
+                    ),
+                    const SizedBox(width: 5),
+                    _ActionChip(
+                      icon: _feedbackLabel == 'JSON'
+                          ? Icons.check
+                          : Icons.data_object,
+                      label:
+                          _feedbackLabel == 'JSON' ? 'Copied JSON' : 'Export',
+                      palette: p,
+                      onTap: () => _copyWithFeedback(
+                        ApiInspector.eventManager.exportEventAsJson(event),
+                        'JSON',
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 6),
               SelectableText(
                 event.url,
+                maxLines: 2,
                 style: InspectorPalette.monoStyle.copyWith(
                   fontSize: 12,
                   color: p.textPrimary,
@@ -141,60 +264,72 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
                 ),
               ),
               const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: <Widget>[
-                  _MetaChip(
-                    icon: Icons.layers_outlined,
-                    text: event.screenName,
-                    color: p.purple,
-                    palette: p,
-                  ),
-                  if (event.isPrefetched)
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: <Widget>[
                     _MetaChip(
-                      icon: Icons.bolt,
-                      text: 'Prefetched from ${event.triggeredFromScreen}',
-                      color: p.teal,
-                      palette: p,
-                    ),
-                  if (event.caller != null)
-                    _MetaChip(
-                      icon: Icons.code_rounded,
-                      text: event.caller!.displayLabel,
-                      color: p.accent,
-                      palette: p,
-                    ),
-                  if (event.caller?.uiDisplayLabel != null &&
-                      event.caller!.uiDisplayLabel !=
-                          event.caller!.displayLabel)
-                    _MetaChip(
-                      icon: Icons.widgets_outlined,
-                      text: 'UI: ${event.caller!.uiDisplayLabel}',
+                      icon: Icons.layers_outlined,
+                      text: event.screenName,
                       color: p.purple,
                       palette: p,
                     ),
-                  _MetaChip(
-                    icon: Icons.http,
-                    text: event.request.clientType,
-                    color: p.accent,
-                    palette: p,
-                  ),
-                  _MetaChip(
-                    icon: Icons.access_time,
-                    text: DurationFormatter.formatTime(event.timestamp),
-                    color: p.textMuted,
-                    palette: p,
-                  ),
-                  if (event.response?.sizeBytes != null)
+                    if (event.isPrefetched) ...<Widget>[
+                      const SizedBox(width: 6),
+                      _MetaChip(
+                        icon: Icons.bolt,
+                        text: 'Prefetched from ${event.triggeredFromScreen}',
+                        color: p.teal,
+                        palette: p,
+                      ),
+                    ],
+                    if (event.caller != null) ...<Widget>[
+                      const SizedBox(width: 6),
+                      _MetaChip(
+                        icon: Icons.code_rounded,
+                        text: event.caller!.displayLabel,
+                        color: p.accent,
+                        palette: p,
+                      ),
+                    ],
+                    if (event.caller?.uiDisplayLabel != null &&
+                        event.caller!.uiDisplayLabel !=
+                            event.caller!.displayLabel) ...<Widget>[
+                      const SizedBox(width: 6),
+                      _MetaChip(
+                        icon: Icons.widgets_outlined,
+                        text: 'UI: ${event.caller!.uiDisplayLabel}',
+                        color: p.purple,
+                        palette: p,
+                      ),
+                    ],
+                    const SizedBox(width: 6),
                     _MetaChip(
-                      icon: Icons.data_usage,
-                      text:
-                          JsonFormatter.formatBytes(event.response!.sizeBytes),
-                      color: p.teal,
+                      icon: Icons.http,
+                      text: event.request.clientType,
+                      color: p.accent,
                       palette: p,
                     ),
-                ],
+                    const SizedBox(width: 6),
+                    _MetaChip(
+                      icon: Icons.access_time,
+                      text: DurationFormatter.formatTime(event.timestamp),
+                      color: p.textMuted,
+                      palette: p,
+                    ),
+                    if (event.response?.sizeBytes != null) ...<Widget>[
+                      const SizedBox(width: 6),
+                      _MetaChip(
+                        icon: Icons.data_usage,
+                        text: JsonFormatter.formatBytes(
+                          event.response!.sizeBytes,
+                        ),
+                        color: p.teal,
+                        palette: p,
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ],
           ),
@@ -339,6 +474,10 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
               ),
             ),
           ],
+          if (event.isDuplicate) ...<Widget>[
+            _buildDuplicateWarningCard(event, p),
+            const SizedBox(height: 12),
+          ],
           if (event.caller != null) ...<Widget>[
             _buildCallerOriginCard(event, p),
             const SizedBox(height: 12),
@@ -348,6 +487,11 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
             palette: p,
             rows: <MapEntry<String, String>>[
               MapEntry<String, String>('Request ID', event.id),
+              if (event.isReplayed)
+                MapEntry<String, String>(
+                  'Replayed From',
+                  '${event.replayedFromEventId} (Inspector Replay)',
+                ),
               MapEntry<String, String>('Screen Name', event.screenName),
               if (event.isPrefetched)
                 MapEntry<String, String>(
@@ -407,6 +551,68 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
                 JsonFormatter.formatBytes(event.response?.sizeBytes),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDuplicateWarningCard(ApiEvent event, InspectorPalette p) {
+    final dup = event.duplicateInfo!;
+    final callerHint = event.caller != null
+        ? ' • Triggered by ${event.caller!.displayLabel}'
+        : '';
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: p.warning.withValues(alpha: 0.13),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: p.warning.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Icon(Icons.content_copy_rounded, color: p.warning, size: 18),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'DUPLICATE API CALL DETECTED (${dup.badgeLabel})',
+                  style: TextStyle(
+                    color: p.warning,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11.5,
+                    letterSpacing: 0.4,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Identical request fired ${dup.occurrenceCount}x within '
+                  '${DurationFormatter.formatDuration(dup.window)} '
+                  '(+${DurationFormatter.formatDuration(dup.deltaFromPrevious)} '
+                  'after ${dup.previousEventId})$callerHint.',
+                  style: TextStyle(
+                    color: p.textPrimary,
+                    fontSize: 12,
+                    height: 1.35,
+                  ),
+                ),
+                if (widget.onSelectEvent != null &&
+                    ApiInspector.storage.getEventById(dup.firstEventId) !=
+                        null) ...<Widget>[
+                  const SizedBox(height: 8),
+                  _ActionChip(
+                    icon: Icons.open_in_new_rounded,
+                    label: 'View Original (${dup.firstEventId})',
+                    palette: p,
+                    constrainText: true,
+                    onTap: () => widget.onSelectEvent!(dup.firstEventId),
+                  ),
+                ],
+              ],
+            ),
           ),
         ],
       ),
@@ -1013,7 +1219,8 @@ class _MetaChip extends StatelessWidget {
         children: <Widget>[
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 4),
-          Flexible(
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 200),
             child: Text(
               text,
               maxLines: 1,
@@ -1037,38 +1244,49 @@ class _ActionChip extends StatelessWidget {
     required this.label,
     required this.palette,
     required this.onTap,
+    this.highlight = false,
+    this.constrainText = false,
   });
 
   final IconData icon;
   final String label;
   final InspectorPalette palette;
   final VoidCallback onTap;
+  final bool highlight;
+  final bool constrainText;
 
   @override
   Widget build(BuildContext context) {
+    final textWidget = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(
+        fontSize: 10.5,
+        fontWeight: FontWeight.w600,
+        color: highlight ? palette.accent : palette.textPrimary,
+      ),
+    );
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(6),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
         decoration: BoxDecoration(
-          color: palette.surfaceElevated,
+          color: highlight
+              ? palette.accent.withValues(alpha: 0.16)
+              : palette.surfaceElevated,
           borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: palette.border),
+          border: Border.all(
+            color: highlight ? palette.accent : palette.border,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 13, color: palette.accent),
+            Icon(icon, size: 12.5, color: palette.accent),
             const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: palette.textPrimary,
-              ),
-            ),
+            if (constrainText) Flexible(child: textWidget) else textWidget,
           ],
         ),
       ),

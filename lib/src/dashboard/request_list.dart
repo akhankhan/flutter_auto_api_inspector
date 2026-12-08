@@ -119,7 +119,11 @@ class InspectorRequestTile extends StatelessWidget {
               selected ? p.accent.withValues(alpha: 0.12) : Colors.transparent,
           border: Border(
             left: BorderSide(
-              color: selected ? p.accent : statusColor,
+              color: selected
+                  ? p.accent
+                  : (event.isDuplicate && !event.isError
+                      ? p.warning
+                      : statusColor),
               width: selected ? 4 : 3,
             ),
           ),
@@ -204,12 +208,72 @@ class InspectorRequestTile extends StatelessWidget {
 
             const SizedBox(height: 6),
 
-            // Row 3: Subtle network metadata (Prefetch badge, Host/Error, Size, Time)
+            // Row 3: Subtle network metadata (Duplicate/Replayed/Prefetch badges, Host/Error, Size, Time)
             Wrap(
               spacing: 8,
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
+                if (event.isDuplicate)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: p.warning.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(10),
+                      border:
+                          Border.all(color: p.warning.withValues(alpha: 0.5)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.content_copy_rounded,
+                          size: 10.5,
+                          color: p.warning,
+                        ),
+                        const SizedBox(width: 3),
+                        Flexible(
+                          child: Text(
+                            '${event.duplicateInfo!.badgeLabel} • +${DurationFormatter.formatDuration(event.duplicateInfo!.deltaFromPrevious)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: p.warning,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (event.isReplayed)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: p.accent.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(10),
+                      border:
+                          Border.all(color: p.accent.withValues(alpha: 0.45)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(Icons.replay_rounded, size: 10.5, color: p.accent),
+                        const SizedBox(width: 3),
+                        Text(
+                          'Replayed',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: p.accent,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (event.isPrefetched)
                   Container(
                     padding: const EdgeInsets.symmetric(

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../models/replay_request.dart';
+
 /// Custom callback to derive a clean screen name from a Flutter [Route].
 typedef RouteNameExtractor = String? Function(Route<dynamic> route);
 
@@ -40,6 +42,10 @@ class ApiInspectorConfig {
     this.maxBodyBytes = 256 * 1024,
     this.maxCollectionItems = 300,
     this.slowRequestThreshold = const Duration(milliseconds: 1000),
+    this.enableDuplicateDetection = true,
+    this.duplicateWindow = const Duration(seconds: 3),
+    this.enableRequestReplay = true,
+    this.replayHandler,
     this.captureErrors = true,
     this.captureStreamBodies = false,
     this.sensitiveHeaders = defaultSensitiveHeaders,
@@ -178,6 +184,24 @@ class ApiInspectorConfig {
   /// as slow requests.
   final Duration slowRequestThreshold;
 
+  /// Automatically detects identical API requests (same method, normalized
+  /// URL/query params, and body) fired repeatedly within [duplicateWindow] and
+  /// tags them with a `2x Duplicate` / `3x Duplicate` warning badge.
+  final bool enableDuplicateDetection;
+
+  /// Sliding time window used to detect accidental duplicate / redundant API
+  /// calls (defaults to `3 seconds`).
+  final Duration duplicateWindow;
+
+  /// Enables 1-tap **Replay** and **Edit & Replay** (Mini Postman) inside the
+  /// In-App Inspector Dashboard. Disabled automatically when [enabled] is false.
+  final bool enableRequestReplay;
+
+  /// Optional custom replay executor callback. When `null`, the inspector
+  /// replays automatically via the original attached `Dio`/`http.Client` (or a
+  /// built-in fallback `Dio` client).
+  final CustomReplayHandler? replayHandler;
+
   /// Captures failed requests and network exceptions.
   final bool captureErrors;
 
@@ -246,6 +270,10 @@ class ApiInspectorConfig {
     int? maxBodyBytes,
     int? maxCollectionItems,
     Duration? slowRequestThreshold,
+    bool? enableDuplicateDetection,
+    Duration? duplicateWindow,
+    bool? enableRequestReplay,
+    CustomReplayHandler? replayHandler,
     bool? captureErrors,
     bool? captureStreamBodies,
     List<String>? sensitiveHeaders,
@@ -285,6 +313,11 @@ class ApiInspectorConfig {
       maxBodyBytes: maxBodyBytes ?? this.maxBodyBytes,
       maxCollectionItems: maxCollectionItems ?? this.maxCollectionItems,
       slowRequestThreshold: slowRequestThreshold ?? this.slowRequestThreshold,
+      enableDuplicateDetection:
+          enableDuplicateDetection ?? this.enableDuplicateDetection,
+      duplicateWindow: duplicateWindow ?? this.duplicateWindow,
+      enableRequestReplay: enableRequestReplay ?? this.enableRequestReplay,
+      replayHandler: replayHandler ?? this.replayHandler,
       captureErrors: captureErrors ?? this.captureErrors,
       captureStreamBodies: captureStreamBodies ?? this.captureStreamBodies,
       sensitiveHeaders: sensitiveHeaders ?? this.sensitiveHeaders,

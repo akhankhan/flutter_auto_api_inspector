@@ -8,7 +8,10 @@ import '../models/api_error.dart';
 import '../models/api_event.dart';
 import '../models/api_request.dart';
 import '../models/api_response.dart';
+import '../models/duplicate_info.dart';
+import '../models/replay_request.dart';
 import '../tracking/caller_resolver.dart';
+import '../tracking/duplicate_detector.dart';
 import '../tracking/screen_resolver.dart';
 import '../tracking/screen_tracker.dart';
 import '../utils/platform_utils.dart';
@@ -28,6 +31,7 @@ class ApiEventManager {
     required this.screenTracker,
     required this.storage,
     required this.consoleLogger,
+    this.onReplaySnapshotCaptured,
   })  : _config = config,
         _filter = SensitiveDataFilter(config);
 
@@ -37,6 +41,11 @@ class ApiEventManager {
   final ScreenTracker screenTracker;
   final RequestStorage storage;
   final ConsoleLogger consoleLogger;
+
+  /// Optional internal hook invoked whenever a request starts so the
+  /// [RequestReplayService] can retain a bounded, in-memory-only replay snapshot.
+  void Function(String eventId, ReplaySnapshot snapshot)?
+      onReplaySnapshotCaptured;
 
   /// Reactive pause switch allowing developers to temporarily stop capturing
   /// new requests while inspecting existing history.
@@ -87,16 +96,31 @@ class ApiEventManager {
     String clientType = 'unknown',
     String? screenNameOverride,
     String? callerOverride,
+    String? replayedFromEventId,
+    Object? clientAdapter,
     StackTrace? sourceStackTrace,
     StackTrace? fallbackStackTrace,
     DateTime? timestamp,
   }) {
-    if (!isCapturing) return null;
+    final resolvedReplayedFrom =
+        replayedFromEventId ?? ReplayZoneContext.currentReplayedFromEventId;
+    final isManualReplay =
+        resolvedReplayedFrom != null && resolvedReplayedFrom.isNotEmpty;
+
+    // Allow manual Inspector replays to record even while live background
+    // monitoring is paused, as long as the inspector itself is enabled.
+    if (!_config.enabled || (isPaused && !isManualReplay)) {
+      return null;
+    }
 
     try {
       _requestSequence++;
       final id = 'req_$_requestSequence';
       final startedAt = timestamp ?? DateTime.now();
+
+      if (isManualReplay) {
+        ReplayZoneContext.notifyCapturedEventId(id);
+      }
 
       final callerInfo = CallerResolver.resolve(
         config: _config,
@@ -131,7 +155,13 @@ class ApiEventManager {
 
       final maskedUrl = _filter.maskUrl(url);
       final parsedUri = Uri.tryParse(maskedUrl);
+      final rawUri = Uri.tryParse(url);
 
+      final mergedRawQuery = <String, dynamic>{
+        if (rawUri != null) ...rawUri.queryParameters,
+        if (queryParameters != null)
+          ...queryParameters.map((k, v) => MapEntry(k.toString(), v)),
+      };
       final mergedQuery = <String, dynamic>{
         if (parsedUri != null) ...parsedUri.queryParameters,
         if (queryParameters != null)
@@ -151,9 +181,10 @@ class ApiEventManager {
               isTruncated: false,
             );
 
+      final normalizedMethod = method.trim().toUpperCase();
       final requestData = ApiRequestData(
         url: maskedUrl,
-        method: method.trim().toUpperCase(),
+        method: normalizedMethod,
         uri: parsedUri,
         headers: maskedHeaders,
         queryParameters: maskedQuery,
@@ -167,6 +198,45 @@ class ApiEventManager {
         timestamp: startedAt,
       );
 
+      final duplicateSignature = DuplicateDetector.buildSignature(
+        method: normalizedMethod,
+        url: maskedUrl,
+        queryParameters: maskedQuery,
+        body: bodyResult.body,
+      );
+
+      DuplicateInfo? duplicateInfo;
+      if (_config.enableDuplicateDetection && !isManualReplay) {
+        duplicateInfo = DuplicateDetector.detect(
+          signature: duplicateSignature,
+          startedAt: startedAt,
+          recentEvents: storage.events,
+          window: _config.duplicateWindow,
+        );
+      }
+
+      if (_config.enableRequestReplay && onReplaySnapshotCaptured != null) {
+        final rawHeadersMap = <String, dynamic>{
+          if (headers != null)
+            ...headers.map((k, v) => MapEntry(k.toString(), v)),
+        };
+        onReplaySnapshotCaptured!(
+          id,
+          ReplaySnapshot(
+            url: url,
+            method: normalizedMethod,
+            rawHeaders: rawHeadersMap,
+            rawQueryParameters: mergedRawQuery,
+            rawBody: body,
+            contentType:
+                contentType ?? _findHeader(rawHeadersMap, 'content-type'),
+            isMultipart: isMultipart,
+            clientType: clientType,
+            clientAdapter: clientAdapter,
+          ),
+        );
+      }
+
       final event = ApiEvent(
         id: id,
         screenName: resolution.screenName,
@@ -174,6 +244,9 @@ class ApiEventManager {
         screenSource: resolution.source,
         routePath: routeContext?.routePath,
         caller: callerInfo,
+        duplicateInfo: duplicateInfo,
+        duplicateSignature: duplicateSignature,
+        replayedFromEventId: isManualReplay ? resolvedReplayedFrom : null,
         request: requestData,
         timestamp: startedAt,
         status: ApiEventStatus.pending,
@@ -362,6 +435,7 @@ class ApiEventManager {
         'cancelled': metrics.cancelled,
         'pending': metrics.pending,
         'slowRequests': metrics.slow,
+        'duplicateRequests': metrics.duplicates,
         'averageDurationMs': metrics.averageDuration?.inMilliseconds,
       },
       'events': events.map((e) => e.toJson()).toList(growable: false),

@@ -42,6 +42,7 @@ class InspectorFilter {
     this.statusGroup = StatusFilterGroup.all,
     this.statusCode,
     this.onlySlow = false,
+    this.onlyDuplicates = false,
     this.minDuration,
     this.fromTime,
     this.toTime,
@@ -54,6 +55,7 @@ class InspectorFilter {
   final StatusFilterGroup statusGroup;
   final int? statusCode;
   final bool onlySlow;
+  final bool onlyDuplicates;
   final Duration? minDuration;
   final DateTime? fromTime;
   final DateTime? toTime;
@@ -66,6 +68,7 @@ class InspectorFilter {
       statusGroup != StatusFilterGroup.all ||
       statusCode != null ||
       onlySlow ||
+      onlyDuplicates ||
       minDuration != null ||
       fromTime != null ||
       toTime != null;
@@ -116,6 +119,10 @@ class InspectorFilter {
       return false;
     }
 
+    if (onlyDuplicates && !event.isDuplicate) {
+      return false;
+    }
+
     if (minDuration != null) {
       final d = event.duration;
       if (d == null || d < minDuration!) return false;
@@ -137,6 +144,10 @@ class InspectorFilter {
           (event.statusCode?.toString() ?? '').contains(query);
       final matchesError =
           (event.errorMessage?.toLowerCase() ?? '').contains(query);
+      final matchesDuplicate = event.isDuplicate &&
+          (event.duplicateInfo!.badgeLabel.toLowerCase().contains(query) ||
+              'duplicate'.contains(query));
+      final matchesReplayed = event.isReplayed && 'replayed'.contains(query);
       final caller = event.caller;
       final matchesCaller = caller != null &&
           (caller.displayLabel.toLowerCase().contains(query) ||
@@ -154,6 +165,8 @@ class InspectorFilter {
           !matchesScreen &&
           !matchesStatus &&
           !matchesError &&
+          !matchesDuplicate &&
+          !matchesReplayed &&
           !matchesCaller) {
         return false;
       }
@@ -173,6 +186,7 @@ class InspectorFilter {
     int? statusCode,
     bool clearStatusCode = false,
     bool? onlySlow,
+    bool? onlyDuplicates,
     Duration? minDuration,
     bool clearMinDuration = false,
     DateTime? fromTime,
@@ -190,6 +204,7 @@ class InspectorFilter {
       statusGroup: statusGroup ?? this.statusGroup,
       statusCode: clearStatusCode ? null : (statusCode ?? this.statusCode),
       onlySlow: onlySlow ?? this.onlySlow,
+      onlyDuplicates: onlyDuplicates ?? this.onlyDuplicates,
       minDuration: clearMinDuration ? null : (minDuration ?? this.minDuration),
       fromTime: clearFromTime ? null : (fromTime ?? this.fromTime),
       toTime: clearToTime ? null : (toTime ?? this.toTime),

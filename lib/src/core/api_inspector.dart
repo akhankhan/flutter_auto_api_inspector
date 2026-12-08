@@ -7,9 +7,11 @@ import '../interceptors/http_interceptor.dart';
 import '../interceptors/http_overrides_manager.dart';
 import '../models/api_event.dart';
 import '../models/console_log_entry.dart';
+import '../models/replay_request.dart';
 import '../overlay/inspector_overlay.dart';
 import '../services/api_event_manager.dart';
 import '../services/performance_monitor.dart';
+import '../services/request_replay_service.dart';
 import '../services/request_storage.dart';
 import '../tracking/caller_resolver.dart';
 import '../tracking/navigator_observer.dart';
@@ -86,6 +88,9 @@ class ApiInspector {
 
   /// Internal event manager (exposed for advanced/custom adapters).
   static ApiEventManager get eventManager => _ensureRuntime.eventManager;
+
+  /// Request Replay & Edit (Mini Postman) execution engine.
+  static RequestReplayService get replayService => _ensureRuntime.replayService;
 
   /// Bounded in-memory storage (listenable for custom UI integrations).
   static RequestStorage get storage => _ensureRuntime.storage;
@@ -223,7 +228,9 @@ class ApiInspector {
     final alreadyAttached = dio.interceptors
         .any((interceptor) => interceptor is ApiInspectorDioInterceptor);
     if (!alreadyAttached) {
-      dio.interceptors.add(dioInterceptor);
+      dio.interceptors.add(
+        ApiInspectorDioInterceptor(_ensureRuntime.eventManager, dio: dio),
+      );
     }
     return dio;
   }
@@ -321,14 +328,32 @@ class ApiInspector {
   /// Resumes capturing network requests.
   static void resume() => _ensureRuntime.eventManager.resume();
 
+  /// Replays a previously captured [ApiEvent] (1-tap) or dispatches an edited
+  /// [overrideSpec] directly from inside the app.
+  static Future<ReplayResult> replayEvent(
+    ApiEvent event, {
+    ReplayRequestSpec? overrideSpec,
+  }) {
+    return _ensureRuntime.replayService.replay(
+      event,
+      overrideSpec: overrideSpec,
+    );
+  }
+
   /// Clears stored API request history.
-  static void clearHistory() => _ensureRuntime.storage.clearEvents();
+  static void clearHistory() {
+    _ensureRuntime.replayService.clear();
+    _ensureRuntime.storage.clearEvents();
+  }
 
   /// Clears stored In-App Debug Console logs.
   static void clearConsoleLogs() => _ensureRuntime.storage.clearConsoleLogs();
 
   /// Clears both API request history and In-App Debug Console logs.
-  static void clearAll() => _ensureRuntime.storage.clearAll();
+  static void clearAll() {
+    _ensureRuntime.replayService.clear();
+    _ensureRuntime.storage.clearAll();
+  }
 
   /// Exports captured history as a pretty-printed, sensitive-data-masked JSON string.
   static String exportHistoryAsJson({bool includeConsoleLogs = false}) {

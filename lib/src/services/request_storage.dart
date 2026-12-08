@@ -43,6 +43,7 @@ class RequestStorage extends ChangeNotifier {
 
   int _failedCount = 0;
   int _pendingCount = 0;
+  int _duplicateCount = 0;
   bool _eventNotifyScheduled = false;
   bool _consoleNotifyScheduled = false;
   bool _disposed = false;
@@ -54,6 +55,7 @@ class RequestStorage extends ChangeNotifier {
   int get eventCount => _eventsById.length;
   int get failedCount => _failedCount;
   int get pendingCount => _pendingCount;
+  int get duplicateCount => _duplicateCount;
   int get consoleLogCount => _consoleLogs.length;
 
   /// All captured API events, newest first (cached until next event mutation).
@@ -184,6 +186,7 @@ class RequestStorage extends ChangeNotifier {
     _eventsById.clear();
     _failedCount = 0;
     _pendingCount = 0;
+    _duplicateCount = 0;
     _invalidateEventsCache();
     _scheduleEventNotify();
   }
@@ -206,6 +209,7 @@ class RequestStorage extends ChangeNotifier {
     _consoleLogs.clear();
     _failedCount = 0;
     _pendingCount = 0;
+    _duplicateCount = 0;
     _invalidateEventsCache();
     _cachedConsoleLogs = null;
     if (hadEvents) _scheduleEventNotify();
@@ -230,6 +234,9 @@ class RequestStorage extends ChangeNotifier {
     }
     if (event.isPending) {
       _pendingCount = (_pendingCount + delta).clamp(0, 1 << 30);
+    }
+    if (event.isDuplicate) {
+      _duplicateCount = (_duplicateCount + delta).clamp(0, 1 << 30);
     }
   }
 

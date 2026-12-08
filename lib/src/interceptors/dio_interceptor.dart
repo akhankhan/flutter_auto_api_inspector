@@ -9,11 +9,18 @@ import '../utils/json_formatter.dart';
 /// multipart upload metadata, errors, and execution durations without modifying
 /// the underlying API traffic.
 class ApiInspectorDioInterceptor extends Interceptor {
-  ApiInspectorDioInterceptor(this._eventManager);
+  ApiInspectorDioInterceptor(this._eventManager, {Dio? dio})
+      : _dioRef = dio != null ? WeakReference<Dio>(dio) : null;
 
-  static const String _eventIdExtraKey = '__flutter_auto_api_inspector_id__';
+  /// Internal Dio `RequestOptions.extra` key storing the generated event ID.
+  static const String eventIdExtraKey = '__flutter_auto_api_inspector_id__';
+
+  /// Internal Dio `RequestOptions.extra` key tagging replayed requests.
+  static const String replayedFromExtraKey =
+      '__flutter_auto_api_inspector_replayed_from__';
 
   final ApiEventManager _eventManager;
+  final WeakReference<Dio>? _dioRef;
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
@@ -63,6 +70,10 @@ class ApiInspectorDioInterceptor extends Interceptor {
       final callerOverride =
           rawCallerOverride is String ? rawCallerOverride : null;
 
+      final rawReplayedFrom = options.extra[replayedFromExtraKey];
+      final replayedFromEventId =
+          rawReplayedFrom is String ? rawReplayedFrom : null;
+
       // Dio captures `sourceStackTrace` synchronously at `DioMixin.request`
       // invocation before entering the asynchronous interceptor queue.
       // ignore: invalid_use_of_internal_member
@@ -80,12 +91,14 @@ class ApiInspectorDioInterceptor extends Interceptor {
         clientType: 'dio',
         screenNameOverride: screenOverride,
         callerOverride: callerOverride,
+        replayedFromEventId: replayedFromEventId,
+        clientAdapter: _dioRef?.target,
         sourceStackTrace: dioSourceStack,
         fallbackStackTrace: StackTrace.current,
       );
 
       if (eventId != null) {
-        options.extra[_eventIdExtraKey] = eventId;
+        options.extra[eventIdExtraKey] = eventId;
       }
     } catch (_) {
       // Never interfere with the original request.
@@ -100,8 +113,7 @@ class ApiInspectorDioInterceptor extends Interceptor {
     ResponseInterceptorHandler handler,
   ) {
     try {
-      final eventId =
-          response.requestOptions.extra[_eventIdExtraKey] as String?;
+      final eventId = response.requestOptions.extra[eventIdExtraKey] as String?;
       final isStream =
           response.requestOptions.responseType == ResponseType.stream ||
               response.data is ResponseBody;
@@ -134,7 +146,7 @@ class ApiInspectorDioInterceptor extends Interceptor {
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     try {
-      final eventId = err.requestOptions.extra[_eventIdExtraKey] as String?;
+      final eventId = err.requestOptions.extra[eventIdExtraKey] as String?;
       final response = err.response;
       final isStream = err.requestOptions.responseType == ResponseType.stream ||
           response?.data is ResponseBody;

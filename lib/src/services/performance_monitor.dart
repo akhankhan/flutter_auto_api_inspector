@@ -12,6 +12,7 @@ class ScreenMetrics {
     required this.failed,
     required this.pending,
     required this.slow,
+    this.duplicates = 0,
     required this.averageDuration,
     required this.latestActivity,
   });
@@ -22,6 +23,7 @@ class ScreenMetrics {
   final int failed;
   final int pending;
   final int slow;
+  final int duplicates;
   final Duration? averageDuration;
   final DateTime latestActivity;
 }
@@ -36,6 +38,7 @@ class InspectorMetrics {
     required this.cancelled,
     required this.pending,
     required this.slow,
+    this.duplicates = 0,
     required this.averageDuration,
     required this.minDuration,
     required this.maxDuration,
@@ -50,6 +53,7 @@ class InspectorMetrics {
   final int cancelled;
   final int pending;
   final int slow;
+  final int duplicates;
   final Duration? averageDuration;
   final Duration? minDuration;
   final Duration? maxDuration;
@@ -71,6 +75,7 @@ class PerformanceMonitor {
     var cancelled = 0;
     var pending = 0;
     var slow = 0;
+    var duplicates = 0;
     var totalBytes = 0;
     final durationsMs = <int>[];
     final grouped = <String, List<ApiEvent>>{};
@@ -89,6 +94,9 @@ class PerformanceMonitor {
 
       if (event.isSlow(slowThreshold)) {
         slow++;
+      }
+      if (event.isDuplicate) {
+        duplicates++;
       }
       if (event.duration != null) {
         durationsMs.add(event.duration!.inMilliseconds);
@@ -122,6 +130,7 @@ class PerformanceMonitor {
       var sFailed = 0;
       var sPending = 0;
       var sSlow = 0;
+      var sDuplicates = 0;
       var durSum = 0;
       var durCount = 0;
       var latest = list.first.timestamp;
@@ -131,6 +140,7 @@ class PerformanceMonitor {
         if (e.isError || e.isCancelled) sFailed++;
         if (e.isPending) sPending++;
         if (e.isSlow(slowThreshold)) sSlow++;
+        if (e.isDuplicate) sDuplicates++;
         if (e.duration != null) {
           durSum += e.duration!.inMilliseconds;
           durCount++;
@@ -147,6 +157,7 @@ class PerformanceMonitor {
         failed: sFailed,
         pending: sPending,
         slow: sSlow,
+        duplicates: sDuplicates,
         averageDuration: durCount > 0
             ? Duration(milliseconds: (durSum / durCount).round())
             : null,
@@ -161,6 +172,7 @@ class PerformanceMonitor {
       cancelled: cancelled,
       pending: pending,
       slow: slow,
+      duplicates: duplicates,
       averageDuration: avg,
       minDuration: min,
       maxDuration: max,

@@ -5,6 +5,7 @@ import 'api_error.dart';
 import 'api_request.dart';
 import 'api_response.dart';
 import 'caller_info.dart';
+import 'duplicate_info.dart';
 
 /// Lifecycle status of a single tracked API request.
 enum ApiEventStatus {
@@ -54,6 +55,9 @@ class ApiEvent {
     this.screenSource = ScreenResolutionSource.activeRoute,
     this.routePath,
     this.caller,
+    this.duplicateInfo,
+    this.duplicateSignature,
+    this.replayedFromEventId,
     this.response,
     this.error,
     this.duration,
@@ -78,6 +82,16 @@ class ApiEvent {
   /// Automatically captured Controller / Bloc / ViewModel and UI Widget call
   /// origin from the Dart stack trace at request initiation time.
   final CallerInfo? caller;
+
+  /// Populated when an identical API call was fired again within the
+  /// configured duplicate detection window (`2x Duplicate`, `3x Duplicate`, ...).
+  final DuplicateInfo? duplicateInfo;
+
+  /// Canonical request fingerprint used internally for fast duplicate matching.
+  final String? duplicateSignature;
+
+  /// Original [ApiEvent.id] when this event was triggered via Inspector Replay.
+  final String? replayedFromEventId;
 
   /// Outgoing request data.
   final ApiRequestData request;
@@ -116,6 +130,19 @@ class ApiEvent {
   bool get isError => status == ApiEventStatus.error;
   bool get isCancelled => status == ApiEventStatus.cancelled;
 
+  /// True when this request was flagged as a redundant/duplicate call within
+  /// the duplicate detection window.
+  bool get isDuplicate => duplicateInfo != null;
+
+  /// Occurrence count within the duplicate burst (`1` for unique calls, `2+`
+  /// for flagged duplicates).
+  int get duplicateCount => duplicateInfo?.occurrenceCount ?? 1;
+
+  /// True when this request was manually dispatched from the Inspector Replay
+  /// or Edit & Replay feature.
+  bool get isReplayed =>
+      replayedFromEventId != null && replayedFromEventId!.isNotEmpty;
+
   /// True when this request was triggered on a different screen than its owner
   /// [screenName] (e.g. prefetching Profile data while on HomeScreen).
   bool get isPrefetched =>
@@ -139,6 +166,9 @@ class ApiEvent {
     ScreenResolutionSource? screenSource,
     String? routePath,
     CallerInfo? caller,
+    DuplicateInfo? duplicateInfo,
+    String? duplicateSignature,
+    String? replayedFromEventId,
     ApiRequestData? request,
     ApiResponseData? response,
     ApiErrorData? error,
@@ -153,6 +183,9 @@ class ApiEvent {
       screenSource: screenSource ?? this.screenSource,
       routePath: routePath ?? this.routePath,
       caller: caller ?? this.caller,
+      duplicateInfo: duplicateInfo ?? this.duplicateInfo,
+      duplicateSignature: duplicateSignature ?? this.duplicateSignature,
+      replayedFromEventId: replayedFromEventId ?? this.replayedFromEventId,
       request: request ?? this.request,
       response: response ?? this.response,
       error: error ?? this.error,
@@ -171,6 +204,9 @@ class ApiEvent {
         'screenSource': screenSource.name,
         if (routePath != null) 'routePath': routePath,
         if (caller != null) 'caller': caller!.toJson(),
+        if (duplicateInfo != null) 'duplicate': duplicateInfo!.toJson(),
+        if (replayedFromEventId != null)
+          'replayedFromEventId': replayedFromEventId,
         'status': status.name,
         'timestamp': timestamp.toIso8601String(),
         if (duration != null) 'durationMs': duration!.inMilliseconds,

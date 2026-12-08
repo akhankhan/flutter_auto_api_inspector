@@ -93,6 +93,25 @@ class HomeController {
       ),
     ]);
   }
+
+  Future<void> triggerDuplicateBurstBug() async {
+    // Simulates an accidental 3x duplicate API call burst (e.g. build() bug or
+    // double listener) so the Inspector flags `2x Duplicate` & `3x Duplicate`.
+    await Future.wait<void>(<Future<void>>[
+      DemoApiService.instance.dio.get<dynamic>(
+        '/api/home',
+        queryParameters: <String, dynamic>{'locale': 'en', 'currency': 'USD'},
+      ),
+      DemoApiService.instance.dio.get<dynamic>(
+        '/api/home',
+        queryParameters: <String, dynamic>{'currency': 'USD', 'locale': 'en'},
+      ),
+      DemoApiService.instance.dio.get<dynamic>(
+        '/api/home',
+        queryParameters: <String, dynamic>{'locale': 'en', 'currency': 'USD'},
+      ),
+    ]);
+  }
 }
 
 /// Example Controller for `CategoriesScreen` demonstrating automatic
@@ -207,6 +226,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _simulateDuplicateBurst() async {
+    setState(() => _status = 'Firing 3x identical GET /api/home calls...');
+    await _controller.triggerDuplicateBurstBug();
+    if (!mounted) return;
+    setState(
+      () => _status =
+          'Triggered 3x Duplicate burst! Open Inspector > Dashboard to see Duplicate Alerts & try 1-tap Replay / Edit & Replay.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -257,6 +286,12 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.bolt),
             label:
                 const Text('Prefetch Profile & Orders (Smart Screen Mapping)'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: _simulateDuplicateBurst,
+            icon: const Icon(Icons.content_copy_rounded),
+            label: const Text('Simulate 3x Duplicate Call Bug + Replay Test'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(

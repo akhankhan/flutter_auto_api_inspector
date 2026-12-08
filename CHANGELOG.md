@@ -1,3 +1,14 @@
+## 1.3.0
+
+- **Duplicate / Redundant API Call Detector (`2x Duplicate` / `3x Duplicate`)**:
+  - Added `DuplicateDetector` & `DuplicateInfo` to automatically flag identical HTTP calls (canonicalized across HTTP method, query parameter ordering, and JSON body key ordering) fired repeatedly within a configurable sliding `duplicateWindow` (default `3s`).
+  - Added a live **Duplicates** KPI card and **DUPLICATE API CALLS DETECTED** alert panel on the Dashboard, amber **`Nx Duplicate • +delta`** badges on request cards, a **`Duplicates`** filter chip, per-screen `dup` pills, **`View Original`** jump action in Request Details, `[DUPLICATE]` console logs, and runtime window controls in Settings.
+  - Intentional Inspector replays are excluded from duplicate-bug alerts so manual testing never produces false warnings.
+- **1-Tap Request Replay & Edit (Mini Postman inside App)**:
+  - Added `RequestReplayService`, `ReplayRequestSpec`, `ReplayResult`, `ApiInspector.replayEvent(...)`, and the responsive **`InspectorReplayEditor`** (Mini Postman UI).
+  - Tap **`Replay`** for instant 1-tap resending or **`Edit & Replay`** to modify the HTTP method, URL, Query Params, Headers, and JSON Body (with live JSON validation and formatting) directly inside the running app — works even when live monitoring is paused!
+  - Reuses the original attached `Dio` or `ApiInspectorHttpClient` adapter via `WeakReference` and transparently substitutes unchanged `***MASKED***` auth headers / JSON secrets from a bounded in-memory-only session snapshot without ever exposing tokens in the UI or exports.
+
 ## 1.2.3
 
 - Wired `availableCallers` into `InspectorDashboard` so the `All Controllers` filter dropdown populates live in the `Requests` tab.

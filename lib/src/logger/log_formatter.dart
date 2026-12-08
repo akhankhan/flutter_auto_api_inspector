@@ -32,10 +32,20 @@ class LogFormatter {
     final prefetchInfo = event.isPrefetched
         ? ' [Prefetched from ${event.triggeredFromScreen}]'
         : '';
+    final replayTag =
+        event.isReplayed ? ' [Replayed from ${event.replayedFromEventId}]' : '';
     buffer.writeln(
-      '$accent[API INSPECTOR]$reset Screen: ${event.screenName}$prefetchInfo '
+      '$accent[API INSPECTOR]$reset Screen: ${event.screenName}$prefetchInfo$replayTag '
       '$dim(${event.id} • ${event.request.clientType})$reset',
     );
+    if (event.isDuplicate) {
+      final dup = event.duplicateInfo!;
+      final warn = c ? _yellow : '';
+      buffer.writeln(
+        '$warn[DUPLICATE]$reset ${dup.badgeLabel} '
+        '(+${DurationFormatter.formatDuration(dup.deltaFromPrevious)} after ${dup.previousEventId})',
+      );
+    }
     if (event.caller != null) {
       final caller = event.caller!;
       final loc =
@@ -90,10 +100,20 @@ class LogFormatter {
     final prefetchInfo = event.isPrefetched
         ? ' [Prefetched from ${event.triggeredFromScreen}]'
         : '';
+    final replayTag =
+        event.isReplayed ? ' [Replayed from ${event.replayedFromEventId}]' : '';
     buffer.writeln(
-      '$statusColor[API INSPECTOR]$reset Screen: ${event.screenName}$prefetchInfo '
+      '$statusColor[API INSPECTOR]$reset Screen: ${event.screenName}$prefetchInfo$replayTag '
       '$dim(${event.id})$reset',
     );
+    if (event.isDuplicate) {
+      final dup = event.duplicateInfo!;
+      final warn = c ? _yellow : '';
+      buffer.writeln(
+        '$warn[DUPLICATE]$reset ${dup.badgeLabel} '
+        '(+${DurationFormatter.formatDuration(dup.deltaFromPrevious)} after ${dup.previousEventId})',
+      );
+    }
     if (event.caller != null) {
       final caller = event.caller!;
       final loc =

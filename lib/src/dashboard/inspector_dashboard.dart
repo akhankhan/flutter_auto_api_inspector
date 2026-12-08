@@ -494,6 +494,7 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
         palette: p,
         slowThreshold: slowThreshold,
         onBack: controller.clearSelectedEvent,
+        onSelectEvent: controller.selectEvent,
       );
     }
 
@@ -665,6 +666,7 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
             palette: p,
             slowThreshold: slowThreshold,
             onBack: controller.clearSelectedEvent,
+            onSelectEvent: controller.selectEvent,
           ),
         ),
       ],
@@ -677,7 +679,10 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
     required List<ApiEvent> events,
     required InspectorController controller,
   }) {
-    final slowThreshold = ApiInspector.config.slowRequestThreshold;
+    final config = ApiInspector.config;
+    final slowThreshold = config.slowRequestThreshold;
+    final duplicateEvents =
+        events.where((e) => e.isDuplicate).take(4).toList(growable: false);
     return ListView(
       padding: const EdgeInsets.all(12),
       children: <Widget>[
@@ -709,6 +714,17 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
               onTap: () => controller.selectTab(InspectorTab.failed),
             ),
             _StatCard(
+              label: 'Duplicates',
+              value: '${metrics.duplicates}',
+              subtitle: metrics.duplicates > 0
+                  ? 'Window: ${DurationFormatter.formatDuration(config.duplicateWindow)}'
+                  : 'None detected',
+              icon: Icons.content_copy_rounded,
+              color: metrics.duplicates > 0 ? p.warning : p.textMuted,
+              palette: p,
+              onTap: controller.openDuplicateRequests,
+            ),
+            _StatCard(
               label: 'Pending',
               value: '${metrics.pending}',
               icon: Icons.hourglass_top,
@@ -736,6 +752,116 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
             ),
           ],
         ),
+        if (duplicateEvents.isNotEmpty) ...<Widget>[
+          const SizedBox(height: 16),
+          Container(
+            decoration: BoxDecoration(
+              color: p.warning.withValues(alpha: 0.09),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: p.warning.withValues(alpha: 0.45)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 9, 8, 8),
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        Icons.content_copy_rounded,
+                        size: 15,
+                        color: p.warning,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          'DUPLICATE API CALLS DETECTED (${metrics.duplicates})',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                            color: p.warning,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          foregroundColor: p.warning,
+                        ),
+                        onPressed: controller.openDuplicateRequests,
+                        child: const Text('Inspect all'),
+                      ),
+                    ],
+                  ),
+                ),
+                Divider(height: 1, color: p.warning.withValues(alpha: 0.3)),
+                for (var i = 0; i < duplicateEvents.length; i++) ...<Widget>[
+                  InkWell(
+                    onTap: () {
+                      controller.selectTab(InspectorTab.allRequests);
+                      controller.selectEvent(duplicateEvents[i].id);
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: <Widget>[
+                          _MiniPill(
+                            text: duplicateEvents[i].duplicateInfo!.badgeLabel,
+                            color: p.warning,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Text(
+                                  '${duplicateEvents[i].method} ${duplicateEvents[i].request.path}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: InspectorPalette.monoStyle.copyWith(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: p.textPrimary,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '${duplicateEvents[i].screenName}'
+                                  '${duplicateEvents[i].caller != null ? ' › ${duplicateEvents[i].caller!.displayLabel}()' : ''}'
+                                  ' • +${DurationFormatter.formatDuration(duplicateEvents[i].duplicateInfo!.deltaFromPrevious)}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: p.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: p.textMuted,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (i < duplicateEvents.length - 1)
+                    Divider(
+                      height: 1,
+                      color: p.warning.withValues(alpha: 0.2),
+                    ),
+                ],
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         Row(
           children: <Widget>[
@@ -811,6 +937,11 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                       if (sm.failed > 0) ...<Widget>[
                         const SizedBox(width: 4),
                         _MiniPill(text: '${sm.failed} err', color: p.error),
+                      ],
+                      if (sm.duplicates > 0) ...<Widget>[
+                        const SizedBox(width: 4),
+                        _MiniPill(
+                            text: '${sm.duplicates} dup', color: p.warning),
                       ],
                     ],
                   ),
@@ -987,6 +1118,8 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                       _MiniPill(text: '${sm.failed} failed', color: p.error),
                     if (sm.slow > 0)
                       _MiniPill(text: '${sm.slow} slow', color: p.warning),
+                    if (sm.duplicates > 0)
+                      _MiniPill(text: '${sm.duplicates} dup', color: p.warning),
                   ],
                 ),
               ],
@@ -1053,6 +1186,7 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                 palette: p,
                 slowThreshold: slowThreshold,
                 onBack: controller.clearSelectedEvent,
+                onSelectEvent: controller.selectEvent,
               ),
             ),
           ],
@@ -1216,6 +1350,60 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                     );
                   }
                 },
+              ),
+            ),
+            SwitchListTile(
+              dense: true,
+              title: const Text('Detect Duplicate API Calls'),
+              subtitle: const Text(
+                'Flag identical requests fired repeatedly within the window',
+              ),
+              value: config.enableDuplicateDetection,
+              onChanged: (val) => ApiInspector.updateConfig(
+                config.copyWith(enableDuplicateDetection: val),
+              ),
+            ),
+            if (config.enableDuplicateDetection)
+              ListTile(
+                dense: true,
+                title: const Text('Duplicate Detection Window'),
+                subtitle: Text(
+                  'Flag identical calls within ${DurationFormatter.formatDuration(config.duplicateWindow)}',
+                ),
+                trailing: DropdownButton<int>(
+                  value: <int>[1000, 2000, 3000, 5000, 10000]
+                          .contains(config.duplicateWindow.inMilliseconds)
+                      ? config.duplicateWindow.inMilliseconds
+                      : 3000,
+                  dropdownColor: p.surface,
+                  items: const <int>[1000, 2000, 3000, 5000, 10000]
+                      .map(
+                        (ms) => DropdownMenuItem<int>(
+                          value: ms,
+                          child: Text('${ms ~/ 1000}s'),
+                        ),
+                      )
+                      .toList(growable: false),
+                  onChanged: (ms) {
+                    if (ms != null) {
+                      ApiInspector.updateConfig(
+                        config.copyWith(
+                          duplicateWindow: Duration(milliseconds: ms),
+                        ),
+                      );
+                    }
+                  },
+                ),
+              ),
+            SwitchListTile(
+              dense: true,
+              title: const Text('Enable Request Replay & Editor'),
+              subtitle: const Text(
+                'Show 1-tap Replay and Edit & Replay (Mini Postman) actions',
+              ),
+              value: config.enableRequestReplay,
+              onChanged: (val) => ApiInspector.updateConfig(
+                config.copyWith(enableRequestReplay: val),
               ),
             ),
             ListTile(

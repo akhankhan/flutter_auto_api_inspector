@@ -266,6 +266,17 @@ class _InspectorFilterPanelState extends State<InspectorFilterPanel> {
                     filter.copyWith(onlySlow: !filter.onlySlow),
                   ),
                 ),
+                const SizedBox(width: 5),
+                // Duplicate calls only toggle
+                _FilterChipButton(
+                  label: 'Duplicates',
+                  selected: filter.onlyDuplicates,
+                  color: p.warning,
+                  palette: p,
+                  onTap: () => widget.onChanged(
+                    filter.copyWith(onlyDuplicates: !filter.onlyDuplicates),
+                  ),
+                ),
                 const SizedBox(width: 6),
                 // Method chips
                 for (final method in _methods) ...<Widget>[

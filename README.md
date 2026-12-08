@@ -40,6 +40,12 @@
 
 ## Key Features
 
+- **Duplicate / Redundant API Call Detector (`v1.3.0`)**:
+  - Automatically catches accidental duplicate API calls (e.g., `build()` side-effects, double-taps, or redundant listeners) fired with the same method, normalized query params, and canonical JSON body within a configurable sliding window (default `3s`).
+  - Highlights redundant calls with amber **`2x Duplicate` / `3x Duplicate`** badges, a live **Duplicates KPI & Dashboard Alert Banner**, a **Duplicates** quick-filter chip, **`View Original`** jump links, and `[DUPLICATE]` console warnings — combined with **Screen + Controller.method()** tracking to pinpoint the exact line of code!
+- **1-Tap Request Replay & Edit (Mini Postman inside App) (`v1.3.0`)**:
+  - Tap **`Replay`** on any captured request to immediately resend it without leaving your app or opening Postman, or tap **`Edit & Replay`** to edit the **HTTP method, URL, Query Params, Headers, and JSON Body** (with live JSON validation & auto-formatting) and inspect the fresh response instantly.
+  - **Security-first replay**: Sensitive headers (`Authorization`, `Cookie`) and masked JSON fields stay displayed as `***MASKED***` in the editor while transparently reusing original in-memory session values on send unless explicitly edited.
 - **Automatic Controller & UI Caller Origin Tracking (`v1.2.0`)**:
   - Automatically identifies **which Controller / Bloc / Cubit / ViewModel** (`PunchListController.getLists`) AND **which UI Widget** (`PunchListScreen.initState`) triggered every HTTP call — even through shared `ApiProvider` / `Repository` wrappers!
   - Prints **1-click IDE jump links** (`package:my_app/controllers/order_controller.dart:112:24`) in VS Code & Android Studio Debug Console and renders the full `UI → Controller → API` call chain in Request Details.

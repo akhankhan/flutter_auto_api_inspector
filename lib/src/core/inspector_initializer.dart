@@ -1,6 +1,7 @@
 import '../interceptors/http_overrides_manager.dart';
 import '../logger/console_logger.dart';
 import '../services/api_event_manager.dart';
+import '../services/request_replay_service.dart';
 import '../services/request_storage.dart';
 import '../tracking/screen_tracker.dart';
 import 'inspector_config.dart';
@@ -30,6 +31,8 @@ class InspectorInitializer {
       storage: storage,
       consoleLogger: consoleLogger,
     );
+    replayService = RequestReplayService(eventManager: eventManager);
+    eventManager.onReplaySnapshotCaptured = replayService.storeSnapshot;
     controller = InspectorController(darkMode: config.darkMode);
 
     _applyRuntimeHooks(config);
@@ -41,6 +44,7 @@ class InspectorInitializer {
   late final RequestStorage storage;
   late final ConsoleLogger consoleLogger;
   late final ApiEventManager eventManager;
+  late final RequestReplayService replayService;
   late final InspectorController controller;
 
   ApiInspectorConfig get config => _config;
@@ -71,6 +75,7 @@ class InspectorInitializer {
     if (HttpOverridesManager.isInstalled) {
       HttpOverridesManager.uninstall();
     }
+    replayService.clear();
     storage.clearAll();
     screenTracker.reset();
     controller.reset(darkMode: _config.darkMode);

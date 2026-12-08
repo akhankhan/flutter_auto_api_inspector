@@ -128,6 +128,15 @@ class InspectorController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Switches to the Requests tab filtered exclusively to flagged duplicate
+  /// API calls.
+  void openDuplicateRequests() {
+    _activeTab = InspectorTab.allRequests;
+    _filter = const InspectorFilter(onlyDuplicates: true);
+    _selectedEventId = null;
+    notifyListeners();
+  }
+
   void updateFilter(InspectorFilter newFilter) {
     _filter = newFilter;
     notifyListeners();
