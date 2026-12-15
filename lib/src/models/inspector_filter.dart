@@ -43,6 +43,7 @@ class InspectorFilter {
     this.statusCode,
     this.onlySlow = false,
     this.onlyDuplicates = false,
+    this.onlyGraphQl = false,
     this.minDuration,
     this.fromTime,
     this.toTime,
@@ -56,6 +57,7 @@ class InspectorFilter {
   final int? statusCode;
   final bool onlySlow;
   final bool onlyDuplicates;
+  final bool onlyGraphQl;
   final Duration? minDuration;
   final DateTime? fromTime;
   final DateTime? toTime;
@@ -69,6 +71,7 @@ class InspectorFilter {
       statusCode != null ||
       onlySlow ||
       onlyDuplicates ||
+      onlyGraphQl ||
       minDuration != null ||
       fromTime != null ||
       toTime != null;
@@ -123,6 +126,10 @@ class InspectorFilter {
       return false;
     }
 
+    if (onlyGraphQl && !event.isGraphQl) {
+      return false;
+    }
+
     if (minDuration != null) {
       final d = event.duration;
       if (d == null || d < minDuration!) return false;
@@ -148,6 +155,13 @@ class InspectorFilter {
           (event.duplicateInfo!.badgeLabel.toLowerCase().contains(query) ||
               'duplicate'.contains(query));
       final matchesReplayed = event.isReplayed && 'replayed'.contains(query);
+      final gql = event.graphQl;
+      final matchesGraphQl = gql != null &&
+          ('graphql'.contains(query) ||
+              gql.displayTitle.toLowerCase().contains(query) ||
+              (gql.operationName?.toLowerCase().contains(query) ?? false) ||
+              gql.batchOperationNames
+                  .any((n) => n.toLowerCase().contains(query)));
       final caller = event.caller;
       final matchesCaller = caller != null &&
           (caller.displayLabel.toLowerCase().contains(query) ||
@@ -167,6 +181,7 @@ class InspectorFilter {
           !matchesError &&
           !matchesDuplicate &&
           !matchesReplayed &&
+          !matchesGraphQl &&
           !matchesCaller) {
         return false;
       }
@@ -187,6 +202,7 @@ class InspectorFilter {
     bool clearStatusCode = false,
     bool? onlySlow,
     bool? onlyDuplicates,
+    bool? onlyGraphQl,
     Duration? minDuration,
     bool clearMinDuration = false,
     DateTime? fromTime,
@@ -205,6 +221,7 @@ class InspectorFilter {
       statusCode: clearStatusCode ? null : (statusCode ?? this.statusCode),
       onlySlow: onlySlow ?? this.onlySlow,
       onlyDuplicates: onlyDuplicates ?? this.onlyDuplicates,
+      onlyGraphQl: onlyGraphQl ?? this.onlyGraphQl,
       minDuration: clearMinDuration ? null : (minDuration ?? this.minDuration),
       fromTime: clearFromTime ? null : (fromTime ?? this.fromTime),
       toTime: clearToTime ? null : (toTime ?? this.toTime),

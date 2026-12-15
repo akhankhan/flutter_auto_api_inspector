@@ -15,6 +15,7 @@ export 'src/interceptors/http_interceptor.dart';
 // Tracking
 export 'src/tracking/caller_resolver.dart';
 export 'src/tracking/duplicate_detector.dart';
+export 'src/tracking/graphql_parser.dart';
 export 'src/tracking/navigator_observer.dart';
 export 'src/tracking/route_context.dart';
 export 'src/tracking/screen_resolver.dart';
@@ -28,6 +29,7 @@ export 'src/models/api_response.dart';
 export 'src/models/caller_info.dart';
 export 'src/models/console_log_entry.dart';
 export 'src/models/duplicate_info.dart';
+export 'src/models/graphql_info.dart';
 export 'src/models/inspector_filter.dart';
 export 'src/models/replay_request.dart';
 
@@ -52,6 +54,7 @@ export 'src/dashboard/json_viewer.dart';
 export 'src/dashboard/request_details.dart';
 export 'src/dashboard/request_list.dart';
 export 'src/dashboard/request_replay_editor.dart';
+export 'src/dashboard/response_diff_viewer.dart';
 export 'src/dashboard/response_viewer.dart';
 export 'src/overlay/inspector_overlay.dart';
 export 'src/overlay/overlay_controller.dart';
@@ -59,5 +62,6 @@ export 'src/overlay/overlay_controller.dart';
 // Utils
 export 'src/utils/curl_generator.dart';
 export 'src/utils/duration_formatter.dart';
+export 'src/utils/json_diff.dart';
 export 'src/utils/json_formatter.dart';
 export 'src/utils/platform_utils.dart';

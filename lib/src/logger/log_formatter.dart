@@ -38,6 +38,9 @@ class LogFormatter {
       '$accent[API INSPECTOR]$reset Screen: ${event.screenName}$prefetchInfo$replayTag '
       '$dim(${event.id} • ${event.request.clientType})$reset',
     );
+    if (event.isGraphQl) {
+      buffer.writeln('$accent[GRAPHQL]$reset ${event.graphQl!.displayTitle}');
+    }
     if (event.isDuplicate) {
       final dup = event.duplicateInfo!;
       final warn = c ? _yellow : '';
@@ -106,6 +109,15 @@ class LogFormatter {
       '$statusColor[API INSPECTOR]$reset Screen: ${event.screenName}$prefetchInfo$replayTag '
       '$dim(${event.id})$reset',
     );
+    if (event.isGraphQl) {
+      final gql = event.graphQl!;
+      buffer.writeln('$dim[GRAPHQL]$reset ${gql.displayTitle}');
+      if (gql.hasErrors) {
+        buffer.writeln(
+          '${c ? _yellow : ''}[GRAPHQL ERRORS]$reset ${gql.graphQlErrors.join(' | ')}',
+        );
+      }
+    }
     if (event.isDuplicate) {
       final dup = event.duplicateInfo!;
       final warn = c ? _yellow : '';

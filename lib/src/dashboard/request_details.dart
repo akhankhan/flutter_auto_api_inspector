@@ -7,11 +7,13 @@ import 'package:flutter/services.dart';
 import '../core/api_inspector.dart';
 import '../models/api_error.dart';
 import '../models/api_event.dart';
+import '../models/graphql_info.dart';
 import '../models/replay_request.dart';
 import '../utils/duration_formatter.dart';
 import '../utils/json_formatter.dart';
 import 'inspector_theme.dart';
 import 'request_replay_editor.dart';
+import 'response_diff_viewer.dart';
 import 'response_viewer.dart';
 
 /// Detailed request/response inspection screen with Overview, Request,
@@ -120,6 +122,18 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
     }
   }
 
+  Future<void> _openResponseDiff() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => InspectorResponseDiffViewer(
+          initialEvent: widget.event,
+          allEvents: ApiInspector.events,
+          palette: widget.palette,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
@@ -196,6 +210,26 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
                         icon: Icons.replay_rounded,
                       ),
                     ],
+                    if (event.isGraphQl) ...<Widget>[
+                      const SizedBox(width: 6),
+                      _Badge(
+                        text: event.graphQl!.operationType.shortBadge,
+                        color: event.graphQl!.operationType ==
+                                GraphQlOperationType.mutation
+                            ? p.purple
+                            : p.teal,
+                        icon: Icons.hub_outlined,
+                      ),
+                    ],
+                    if (event.isGraphQl &&
+                        event.graphQl!.hasErrors) ...<Widget>[
+                      const SizedBox(width: 6),
+                      _Badge(
+                        text: 'GQL ERR',
+                        color: p.error,
+                        icon: Icons.error_outline,
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -239,6 +273,13 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
                     ),
                     const SizedBox(width: 5),
                     _ActionChip(
+                      icon: Icons.compare_arrows_rounded,
+                      label: 'Diff',
+                      palette: p,
+                      onTap: _openResponseDiff,
+                    ),
+                    const SizedBox(width: 5),
+                    _ActionChip(
                       icon: _feedbackLabel == 'JSON'
                           ? Icons.check
                           : Icons.data_object,
@@ -255,7 +296,9 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
               ),
               const SizedBox(height: 6),
               SelectableText(
-                event.url,
+                event.isGraphQl
+                    ? '${event.graphQl!.displayTitle}  •  ${event.url}'
+                    : event.url,
                 maxLines: 2,
                 style: InspectorPalette.monoStyle.copyWith(
                   fontSize: 12,
@@ -478,6 +521,10 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
             _buildDuplicateWarningCard(event, p),
             const SizedBox(height: 12),
           ],
+          if (event.isGraphQl) ...<Widget>[
+            _buildGraphQlCard(event, p),
+            const SizedBox(height: 12),
+          ],
           if (event.caller != null) ...<Widget>[
             _buildCallerOriginCard(event, p),
             const SizedBox(height: 12),
@@ -552,6 +599,140 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGraphQlCard(ApiEvent event, InspectorPalette p) {
+    final gql = event.graphQl!;
+    final badgeColor = gql.operationType == GraphQlOperationType.mutation
+        ? p.purple
+        : gql.operationType == GraphQlOperationType.subscription
+            ? p.warning
+            : p.teal;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: (gql.hasErrors ? p.error : badgeColor).withValues(alpha: 0.45),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: <Widget>[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 10, 9),
+            child: Row(
+              children: <Widget>[
+                Icon(Icons.hub_outlined, size: 16, color: badgeColor),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        'GRAPHQL OPERATION',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: badgeColor,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      SelectableText(
+                        gql.displayTitle,
+                        style: InspectorPalette.monoStyle.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: p.textPrimary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (gql.query != null && gql.query!.isNotEmpty)
+                  _ActionChip(
+                    icon: _feedbackLabel == 'GQL'
+                        ? Icons.check
+                        : Icons.copy_rounded,
+                    label:
+                        _feedbackLabel == 'GQL' ? 'Copied Query' : 'Copy Query',
+                    palette: p,
+                    onTap: () => _copyWithFeedback(gql.query!, 'GQL'),
+                  ),
+              ],
+            ),
+          ),
+          if (gql.hasErrors) ...<Widget>[
+            Divider(height: 1, color: p.border),
+            Container(
+              padding: const EdgeInsets.all(10),
+              color: p.error.withValues(alpha: 0.1),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'GRAPHQL ERRORS (${gql.graphQlErrors.length})',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: p.error,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final msg in gql.graphQlErrors)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 2),
+                      child: SelectableText(
+                        '• $msg',
+                        style: TextStyle(fontSize: 12, color: p.textPrimary),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (gql.isBatched && gql.batchOperationNames.length > 1) ...<Widget>[
+            Divider(height: 1, color: p.border),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Text(
+                'Batched operations: ${gql.batchOperationNames.join(', ')}',
+                style: InspectorPalette.monoStyle.copyWith(
+                  fontSize: 11.5,
+                  color: p.textSecondary,
+                ),
+              ),
+            ),
+          ],
+          if (gql.query != null && gql.query!.isNotEmpty) ...<Widget>[
+            Divider(height: 1, color: p.border),
+            Container(
+              padding: const EdgeInsets.all(10),
+              constraints: const BoxConstraints(maxHeight: 160),
+              decoration: BoxDecoration(
+                color: p.codeBackground,
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(9),
+                ),
+              ),
+              child: SingleChildScrollView(
+                child: SelectableText(
+                  gql.query!,
+                  style: InspectorPalette.monoStyle.copyWith(
+                    fontSize: 11.5,
+                    height: 1.4,
+                    color: p.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

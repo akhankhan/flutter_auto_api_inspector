@@ -6,6 +6,7 @@ import 'api_request.dart';
 import 'api_response.dart';
 import 'caller_info.dart';
 import 'duplicate_info.dart';
+import 'graphql_info.dart';
 
 /// Lifecycle status of a single tracked API request.
 enum ApiEventStatus {
@@ -58,6 +59,7 @@ class ApiEvent {
     this.duplicateInfo,
     this.duplicateSignature,
     this.replayedFromEventId,
+    this.graphQl,
     this.response,
     this.error,
     this.duration,
@@ -92,6 +94,10 @@ class ApiEvent {
 
   /// Original [ApiEvent.id] when this event was triggered via Inspector Replay.
   final String? replayedFromEventId;
+
+  /// Parsed GraphQL operation metadata (`operationType`, `operationName`,
+  /// variables, batched operations, and response errors) when detected.
+  final GraphQlOperationInfo? graphQl;
 
   /// Outgoing request data.
   final ApiRequestData request;
@@ -143,6 +149,20 @@ class ApiEvent {
   bool get isReplayed =>
       replayedFromEventId != null && replayedFromEventId!.isNotEmpty;
 
+  /// True when this request was detected as a GraphQL operation.
+  bool get isGraphQl => graphQl != null;
+
+  /// Primary display label shown in request lists and alerts:
+  /// returns `query GetOrders` / `mutation UpdateProfile` for GraphQL calls,
+  /// or the normalized URI path for REST calls.
+  String get displayTitle => graphQl?.displayTitle ?? request.path;
+
+  /// Canonical endpoint grouping key used by Response Diff Viewer to pair
+  /// calls targeting the same REST endpoint or GraphQL operation.
+  String get endpointKey =>
+      graphQl?.operationKey ??
+      '${method.toUpperCase()} ${request.host}${request.path}';
+
   /// True when this request was triggered on a different screen than its owner
   /// [screenName] (e.g. prefetching Profile data while on HomeScreen).
   bool get isPrefetched =>
@@ -169,6 +189,7 @@ class ApiEvent {
     DuplicateInfo? duplicateInfo,
     String? duplicateSignature,
     String? replayedFromEventId,
+    GraphQlOperationInfo? graphQl,
     ApiRequestData? request,
     ApiResponseData? response,
     ApiErrorData? error,
@@ -186,6 +207,7 @@ class ApiEvent {
       duplicateInfo: duplicateInfo ?? this.duplicateInfo,
       duplicateSignature: duplicateSignature ?? this.duplicateSignature,
       replayedFromEventId: replayedFromEventId ?? this.replayedFromEventId,
+      graphQl: graphQl ?? this.graphQl,
       request: request ?? this.request,
       response: response ?? this.response,
       error: error ?? this.error,
@@ -207,6 +229,7 @@ class ApiEvent {
         if (duplicateInfo != null) 'duplicate': duplicateInfo!.toJson(),
         if (replayedFromEventId != null)
           'replayedFromEventId': replayedFromEventId,
+        if (graphQl != null) 'graphql': graphQl!.toJson(),
         'status': status.name,
         'timestamp': timestamp.toIso8601String(),
         if (duration != null) 'durationMs': duration!.inMilliseconds,

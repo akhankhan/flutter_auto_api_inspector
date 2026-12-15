@@ -819,7 +819,7 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: <Widget>[
                                 Text(
-                                  '${duplicateEvents[i].method} ${duplicateEvents[i].request.path}',
+                                  '${duplicateEvents[i].method} ${duplicateEvents[i].displayTitle}',
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: InspectorPalette.monoStyle.copyWith(
@@ -1395,6 +1395,17 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                   },
                 ),
               ),
+            SwitchListTile(
+              dense: true,
+              title: const Text('Detect GraphQL Operations'),
+              subtitle: const Text(
+                'Display query/mutation operationName instead of POST /graphql',
+              ),
+              value: config.enableGraphQlDetection,
+              onChanged: (val) => ApiInspector.updateConfig(
+                config.copyWith(enableGraphQlDetection: val),
+              ),
+            ),
             SwitchListTile(
               dense: true,
               title: const Text('Enable Request Replay & Editor'),

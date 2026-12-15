@@ -9,9 +9,11 @@ import '../models/api_event.dart';
 import '../models/api_request.dart';
 import '../models/api_response.dart';
 import '../models/duplicate_info.dart';
+import '../models/graphql_info.dart';
 import '../models/replay_request.dart';
 import '../tracking/caller_resolver.dart';
 import '../tracking/duplicate_detector.dart';
+import '../tracking/graphql_parser.dart';
 import '../tracking/screen_resolver.dart';
 import '../tracking/screen_tracker.dart';
 import '../utils/platform_utils.dart';
@@ -205,6 +207,17 @@ class ApiEventManager {
         body: bodyResult.body,
       );
 
+      GraphQlOperationInfo? graphQlInfo;
+      if (_config.enableGraphQlDetection) {
+        graphQlInfo = GraphQlParser.parseRequest(
+          method: normalizedMethod,
+          url: maskedUrl,
+          queryParameters: maskedQuery,
+          body: bodyResult.body,
+          contentType: requestData.contentType,
+        );
+      }
+
       DuplicateInfo? duplicateInfo;
       if (_config.enableDuplicateDetection && !isManualReplay) {
         duplicateInfo = DuplicateDetector.detect(
@@ -247,6 +260,7 @@ class ApiEventManager {
         duplicateInfo: duplicateInfo,
         duplicateSignature: duplicateSignature,
         replayedFromEventId: isManualReplay ? resolvedReplayedFrom : null,
+        graphQl: graphQlInfo,
         request: requestData,
         timestamp: startedAt,
         status: ApiEventStatus.pending,
@@ -325,7 +339,14 @@ class ApiEventManager {
             )
           : null;
 
+      final updatedGraphQl = existing.graphQl?.copyWith(
+        graphQlErrors: GraphQlParser.extractResponseErrors(
+          bodyResult.body,
+        ),
+      );
+
       final updated = existing.copyWith(
+        graphQl: updatedGraphQl,
         response: responseData,
         error: httpError,
         duration: duration.isNegative ? Duration.zero : duration,

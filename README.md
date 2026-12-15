@@ -40,6 +40,12 @@
 
 ## Key Features
 
+- **Response Diff Viewer — Compare 2 Calls (`v1.4.0`)**:
+  - Tap **`Diff`** in Request Details to automatically compare two calls of the **same endpoint or GraphQL operation** (or swap/pick any two captured requests).
+  - Color-highlights every **Added (`+`)**, **Removed (`-`)**, and **Changed (`~`)** JSON field alongside status, latency, and payload size deltas, live search, a **Changes Only** filter, and 1-tap **Copy Diff**.
+- **GraphQL Smart Detection (`v1.4.0`)**:
+  - Automatically parses GraphQL `query`, `mutation`, `subscription`, batched requests, and anonymous root fields so request lists display **`query GetOrders`** / **`mutation UpdateProfile`** instead of generic `POST /graphql`.
+  - Includes a **`GraphQL`** filter chip, a dedicated **GRAPHQL OPERATION** detail card with **Copy Query**, and **`GQL Error`** badges when HTTP `200` responses contain GraphQL `"errors"`.
 - **Duplicate / Redundant API Call Detector (`v1.3.0`)**:
   - Automatically catches accidental duplicate API calls (e.g., `build()` side-effects, double-taps, or redundant listeners) fired with the same method, normalized query params, and canonical JSON body within a configurable sliding window (default `3s`).
   - Highlights redundant calls with amber **`2x Duplicate` / `3x Duplicate`** badges, a live **Duplicates KPI & Dashboard Alert Banner**, a **Duplicates** quick-filter chip, **`View Original`** jump links, and `[DUPLICATE]` console warnings — combined with **Screen + Controller.method()** tracking to pinpoint the exact line of code!

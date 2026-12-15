@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../models/api_error.dart';
 import '../models/api_event.dart';
+import '../models/graphql_info.dart';
 import '../utils/duration_formatter.dart';
 import '../utils/json_formatter.dart';
 import 'inspector_theme.dart';
@@ -108,7 +109,16 @@ class InspectorRequestTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = palette;
     final statusColor = p.statusColor(event);
-    final methodColor = p.methodColor(event.method);
+    final isGraphQl = event.isGraphQl;
+    final gqlType = event.graphQl?.operationType;
+    final methodColor = isGraphQl
+        ? (gqlType == GraphQlOperationType.mutation
+            ? p.purple
+            : gqlType == GraphQlOperationType.subscription
+                ? p.warning
+                : p.teal)
+        : p.methodColor(event.method);
+    final badgeText = isGraphQl ? 'GQL' : event.method;
     final isSlow = event.isSlow(slowThreshold);
 
     return InkWell(
@@ -143,7 +153,7 @@ class InspectorRequestTile extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
-                    event.method,
+                    badgeText,
                     style: InspectorPalette.monoStyle.copyWith(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
@@ -154,7 +164,7 @@ class InspectorRequestTile extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    event.request.path,
+                    event.displayTitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: InspectorPalette.monoStyle.copyWith(
@@ -274,6 +284,31 @@ class InspectorRequestTile extends StatelessWidget {
                       ],
                     ),
                   ),
+                if (isGraphQl && event.graphQl!.hasErrors)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: p.error.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: p.error.withValues(alpha: 0.5)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(Icons.error_outline, size: 10.5, color: p.error),
+                        const SizedBox(width: 3),
+                        Text(
+                          'GQL Error (${event.graphQl!.graphQlErrors.length})',
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: p.error,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (event.isPrefetched)
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -294,7 +329,9 @@ class InspectorRequestTile extends StatelessWidget {
                 Text(
                   event.error != null
                       ? event.error!.category.label
-                      : event.request.host,
+                      : (isGraphQl
+                          ? '${event.request.host}${event.request.path}'
+                          : event.request.host),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

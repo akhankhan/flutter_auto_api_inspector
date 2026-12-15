@@ -89,7 +89,7 @@ class _InspectorFilterPanelState extends State<InspectorFilterPanel> {
                     style: TextStyle(color: p.textPrimary, fontSize: 13),
                     decoration: InputDecoration(
                       hintText:
-                          'Search URL, screen, controller, file:line, or status...',
+                          'Search URL, GraphQL op, screen, controller, file:line...',
                       prefixIcon:
                           Icon(Icons.search, size: 17, color: p.textMuted),
                       suffixIcon: filter.searchQuery.isNotEmpty
@@ -275,6 +275,17 @@ class _InspectorFilterPanelState extends State<InspectorFilterPanel> {
                   palette: p,
                   onTap: () => widget.onChanged(
                     filter.copyWith(onlyDuplicates: !filter.onlyDuplicates),
+                  ),
+                ),
+                const SizedBox(width: 5),
+                // GraphQL calls only toggle
+                _FilterChipButton(
+                  label: 'GraphQL',
+                  selected: filter.onlyGraphQl,
+                  color: p.purple,
+                  palette: p,
+                  onTap: () => widget.onChanged(
+                    filter.copyWith(onlyGraphQl: !filter.onlyGraphQl),
                   ),
                 ),
                 const SizedBox(width: 6),

@@ -1,3 +1,13 @@
+## 1.4.0
+
+- **Response Diff Viewer (Compare Any 2 API Calls)**:
+  - Added `JsonDiffEngine`, `JsonDiffResult`, `JsonDiffEntry`, and the interactive **`InspectorResponseDiffViewer`** accessible directly via the **`Diff`** button in Request Details.
+  - Automatically pairs the current request with the previous call to the **same REST endpoint or same GraphQL operation** (or the original event for Replayed / Duplicate calls), and lets you pick or swap any two calls.
+  - Highlights **Added (`+` green)**, **Removed (`-` red)**, and **Changed (`~` amber)** JSON fields with status/latency/size deltas, a **Changes Only** toggle, path/value search, and 1-tap **Copy Diff** plain-text export.
+- **GraphQL Smart Detection (`operationName` & Errors)**:
+  - Added `GraphQlParser` & `GraphQlOperationInfo` to automatically detect GraphQL `query`, `mutation`, `subscription`, anonymous root fields, batched arrays, `GET` queries, and `application/graphql` requests without false positives on REST APIs.
+  - Displays readable **`query GetOrders`** / **`mutation UpdateProfile`** titles and crisp **`GQL`** badges right in the Request List instead of generic `POST /graphql`, plus a dedicated **`GraphQL`** filter chip, **`GRAPHQL OPERATION`** card with **Copy Query**, and **`GQL Error`** alerts when HTTP `200` responses return GraphQL `"errors"`.
+
 ## 1.3.0
 
 - **Duplicate / Redundant API Call Detector (`2x Duplicate` / `3x Duplicate`)**:

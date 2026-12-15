@@ -112,6 +112,39 @@ class HomeController {
       ),
     ]);
   }
+
+  Future<void> triggerGraphQlAndDiffDemo() async {
+    // Fires GraphQL `query GetOrders` twice with evolving payload (so Response
+    // Diff immediately highlights Added / Removed / Changed fields) + a
+    // `mutation UpdateProfile` call.
+    await DemoApiService.instance.dio.post<dynamic>(
+      '/graphql',
+      data: <String, dynamic>{
+        'operationName': 'GetOrders',
+        'query':
+            'query GetOrders(\$limit: Int) { orders(limit: \$limit) { id status total } }',
+        'variables': <String, dynamic>{'limit': 5},
+      },
+    );
+    await DemoApiService.instance.dio.post<dynamic>(
+      '/graphql',
+      data: <String, dynamic>{
+        'operationName': 'UpdateProfile',
+        'query':
+            'mutation UpdateProfile(\$name: String!) { updateProfile(name: \$name) { ok } }',
+        'variables': <String, dynamic>{'name': 'Muhammad Abid'},
+      },
+    );
+    await DemoApiService.instance.dio.post<dynamic>(
+      '/graphql',
+      data: <String, dynamic>{
+        'operationName': 'GetOrders',
+        'query':
+            'query GetOrders(\$limit: Int) { orders(limit: \$limit) { id status total trackingCode } }',
+        'variables': <String, dynamic>{'limit': 5},
+      },
+    );
+  }
 }
 
 /// Example Controller for `CategoriesScreen` demonstrating automatic
@@ -236,6 +269,19 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _runGraphQlAndDiffDemo() async {
+    setState(
+      () => _status =
+          'Running GraphQL query GetOrders (2x) + mutation UpdateProfile...',
+    );
+    await _controller.triggerGraphQlAndDiffDemo();
+    if (!mounted) return;
+    setState(
+      () => _status =
+          'Captured GraphQL ops! Open Inspector > Requests to see "query GetOrders" & "mutation UpdateProfile", then tap "Diff" to compare both GetOrders calls.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -292,6 +338,12 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: _simulateDuplicateBurst,
             icon: const Icon(Icons.content_copy_rounded),
             label: const Text('Simulate 3x Duplicate Call Bug + Replay Test'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: _runGraphQlAndDiffDemo,
+            icon: const Icon(Icons.hub_outlined),
+            label: const Text('GraphQL Operations + Response Diff Demo'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
@@ -884,6 +936,8 @@ class _NavTile extends StatelessWidget {
 
 /// Offline-friendly simulated Dio adapter so the demo runs reliably anywhere.
 class _SimulatedDioAdapter implements HttpClientAdapter {
+  int _gqlOrdersCallCount = 0;
+
   @override
   Future<ResponseBody> fetch(
     RequestOptions options,
@@ -914,6 +968,42 @@ class _SimulatedDioAdapter implements HttpClientAdapter {
           'message': 'Session expired. Please sign in again.',
         },
         statusMessage: 'Unauthorized',
+      );
+    }
+
+    if (path.contains('/graphql')) {
+      final dataMap = options.data is Map ? options.data as Map : const {};
+      final opName = dataMap['operationName']?.toString() ?? '';
+      if (opName == 'UpdateProfile') {
+        return _jsonResponse(
+          200,
+          <String, dynamic>{
+            'data': <String, dynamic>{
+              'updateProfile': <String, dynamic>{
+                'ok': true,
+                'updatedAt': DateTime.now().toIso8601String(),
+              },
+            },
+          },
+        );
+      }
+      _gqlOrdersCallCount++;
+      final isFirst = _gqlOrdersCallCount.isOdd;
+      return _jsonResponse(
+        200,
+        <String, dynamic>{
+          'data': <String, dynamic>{
+            'orders': <Map<String, dynamic>>[
+              <String, dynamic>{
+                'id': 'ORD-101',
+                'status': isFirst ? 'pending' : 'shipped',
+                'total': isFirst ? 120.0 : 145.5,
+                if (isFirst) 'etaNote': 'Packing at warehouse',
+                if (!isFirst) 'trackingCode': 'TRK-99812',
+              },
+            ],
+          },
+        },
       );
     }
 

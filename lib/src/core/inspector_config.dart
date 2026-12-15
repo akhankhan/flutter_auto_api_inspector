@@ -44,6 +44,7 @@ class ApiInspectorConfig {
     this.slowRequestThreshold = const Duration(milliseconds: 1000),
     this.enableDuplicateDetection = true,
     this.duplicateWindow = const Duration(seconds: 3),
+    this.enableGraphQlDetection = true,
     this.enableRequestReplay = true,
     this.replayHandler,
     this.captureErrors = true,
@@ -193,6 +194,12 @@ class ApiInspectorConfig {
   /// calls (defaults to `3 seconds`).
   final Duration duplicateWindow;
 
+  /// Automatically detects GraphQL requests (`query`, `mutation`,
+  /// `subscription`, batched operations, and GraphQL-level response errors)
+  /// and displays `query GetOrders` / `mutation UpdateProfile` instead of
+  /// generic `POST /graphql` paths.
+  final bool enableGraphQlDetection;
+
   /// Enables 1-tap **Replay** and **Edit & Replay** (Mini Postman) inside the
   /// In-App Inspector Dashboard. Disabled automatically when [enabled] is false.
   final bool enableRequestReplay;
@@ -272,6 +279,7 @@ class ApiInspectorConfig {
     Duration? slowRequestThreshold,
     bool? enableDuplicateDetection,
     Duration? duplicateWindow,
+    bool? enableGraphQlDetection,
     bool? enableRequestReplay,
     CustomReplayHandler? replayHandler,
     bool? captureErrors,
@@ -316,6 +324,8 @@ class ApiInspectorConfig {
       enableDuplicateDetection:
           enableDuplicateDetection ?? this.enableDuplicateDetection,
       duplicateWindow: duplicateWindow ?? this.duplicateWindow,
+      enableGraphQlDetection:
+          enableGraphQlDetection ?? this.enableGraphQlDetection,
       enableRequestReplay: enableRequestReplay ?? this.enableRequestReplay,
       replayHandler: replayHandler ?? this.replayHandler,
       captureErrors: captureErrors ?? this.captureErrors,
