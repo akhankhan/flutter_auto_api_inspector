@@ -123,7 +123,7 @@ void main() {
       final sent = frames.firstWhere((f) => f.isSent);
       expect(sent.eventName, 'subscribe');
       expect(sent.url, isNot(contains('secret_ws')));
-      expect(sent.url, contains('***MASKED***'));
+      expect(Uri.parse(sent.url).queryParameters['token'], '***MASKED***');
       expect(
           (sent.payload as Map<String, dynamic>)['password'], '***MASKED***');
 
@@ -198,6 +198,7 @@ void main() {
       await tester.tap(find.text('/api/feed'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Bug Report'));
+      await tester.pumpAndSettle();
       expect(find.text('Bug Report'), findsOneWidget);
 
       // 2) Sockets tab

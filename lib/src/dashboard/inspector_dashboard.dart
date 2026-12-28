@@ -403,13 +403,13 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
           final selected = controller.activeTab == tab;
           final badge = _tabBadge(tab, metrics, consoleCount);
           return Padding(
-            padding: const EdgeInsets.only(bottom: 4),
+            padding: const EdgeInsets.only(bottom: 3),
             child: InkWell(
               onTap: () => controller.selectTab(tab),
               borderRadius: BorderRadius.circular(8),
               child: Container(
                 padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
                 decoration: BoxDecoration(
                   color: selected
                       ? p.accent.withValues(alpha: 0.16)
@@ -427,6 +427,8 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                     Expanded(
                       child: Text(
                         tab.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight:
@@ -1901,12 +1903,13 @@ class _SettingsCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: palette.surface,
+    return Material(
+      color: palette.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: palette.border),
+        side: BorderSide(color: palette.border),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[

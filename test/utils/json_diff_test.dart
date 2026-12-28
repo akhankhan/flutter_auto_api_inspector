@@ -141,6 +141,7 @@ void main() {
 
       // Scroll action bar if needed & tap Diff button
       await tester.ensureVisible(find.text('Diff'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Diff'));
       await tester.pumpAndSettle();
 

@@ -213,6 +213,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.ensureVisible(find.text('Mock'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Mock'));
       await tester.pumpAndSettle();
 
