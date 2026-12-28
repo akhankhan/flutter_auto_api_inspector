@@ -1,3 +1,19 @@
+## 1.5.0
+
+- **API Mocking & Chaos Mode (`Force 401 / 500 / Offline / Delay / Custom JSON`)**:
+  - Added `MockRule`, `MockRuleMode`, `MockMatchInfo`, `MockInterceptorService`, and the **`Mocks`** tab + **`InspectorMockRuleEditor`** (also reachable via 1-tap **`Mock`** inside Request Details).
+  - Intercepts both **Dio** (`ApiInspectorDioInterceptor`) and **`package:http`** (`ApiInspectorHttpClient`) before hitting the network, supporting 1-tap chaos presets (`Force 401`, `Force 500`, `Force 404`, `Delay +3s`, `Force Offline`, `Custom JSON`) with purple **`MOCK` / `CHAOS`** badges and an active top banner with **Disable All**.
+  - Automatically disabled in release builds (`enabled: kDebugMode`).
+- **1-Tap QA Bug Report & HAR 1.2 Export**:
+  - Added `BugReportGenerator` (`ApiInspector.generateBugReport(event)` + **`Bug Report`** button in Request Details) to copy a masked, Slack/Jira/GitHub/WhatsApp-ready Markdown bug report including Screen, Controller (`file:line`), Status, Error, Masked Request/Response, and cURL.
+  - Added `HarExporter` (`ApiInspector.exportHistoryAsHar()` + **`Export HAR 1.2`** button in Settings) exporting Chrome DevTools / Postman / Charles Proxy compatible **HAR 1.2** JSON with all sensitive tokens recursively masked.
+- **Network Waterfall Timeline (`Timeline` Tab)**:
+  - Added **`InspectorWaterfallTimeline`** visualizing chronological request start offsets, color-coded latency bars, per-screen filtering, total span, and max parallel concurrency so developers can spot sequential bottlenecks vs parallel calls instantly.
+- **WebSocket / Real-Time Traffic Inspector (`Sockets` Tab)**:
+  - Added `WebSocketFrameEvent`, `WebSocketTracker`, `ApiInspectorWebSocketSession` (`ApiInspector.openWebSocketSession(url)`, `wrapStream()`, `trackWebSocketSend/Receive`), split `webSocketNotifier`, and the **`Sockets`** tab with direction/connection filters, search, auto-masked payloads, and expandable JSON inspection.
+- **Live Interactive Web Demo & Comparison Table**:
+  - Added automated GitHub Pages deployment workflow (`.github/workflows/deploy_demo.yml`) for the interactive browser demo plus a comprehensive feature comparison table (`flutter_auto_api_inspector` vs `Alice`, `Chucker`, and `Talker`) in `README.md`.
+
 ## 1.4.0
 
 - **Response Diff Viewer (Compare Any 2 API Calls)**:

@@ -7,12 +7,16 @@ import '../interceptors/http_interceptor.dart';
 import '../interceptors/http_overrides_manager.dart';
 import '../models/api_event.dart';
 import '../models/console_log_entry.dart';
+import '../models/mock_rule.dart';
 import '../models/replay_request.dart';
+import '../models/websocket_event.dart';
 import '../overlay/inspector_overlay.dart';
 import '../services/api_event_manager.dart';
+import '../services/mock_interceptor_service.dart';
 import '../services/performance_monitor.dart';
 import '../services/request_replay_service.dart';
 import '../services/request_storage.dart';
+import '../services/websocket_tracker.dart';
 import '../tracking/caller_resolver.dart';
 import '../tracking/navigator_observer.dart';
 import '../tracking/screen_resolver.dart';
@@ -92,6 +96,13 @@ class ApiInspector {
   /// Request Replay & Edit (Mini Postman) execution engine.
   static RequestReplayService get replayService => _ensureRuntime.replayService;
 
+  /// In-App API Mocking & Chaos Mode rule registry.
+  static MockInterceptorService get mockService => _ensureRuntime.mockService;
+
+  /// Real-Time WebSocket / Socket.IO traffic tracker.
+  static WebSocketTracker get webSocketTracker =>
+      _ensureRuntime.webSocketTracker;
+
   /// Bounded in-memory storage (listenable for custom UI integrations).
   static RequestStorage get storage => _ensureRuntime.storage;
 
@@ -110,6 +121,10 @@ class ApiInspector {
   /// All captured In-App Debug Console entries.
   static List<ConsoleLogEntry> get consoleLogs =>
       _ensureRuntime.storage.consoleLogs;
+
+  /// All captured WebSocket / real-time frame events, newest first.
+  static List<WebSocketFrameEvent> get webSocketEvents =>
+      _ensureRuntime.storage.webSocketEvents;
 
   /// Aggregated live metrics across all stored requests.
   static InspectorMetrics get metrics => PerformanceMonitor.compute(
@@ -354,6 +369,119 @@ class ApiInspector {
     _ensureRuntime.replayService.clear();
     _ensureRuntime.storage.clearAll();
   }
+
+  /// Adds or updates an In-App API Mock / Chaos Testing rule.
+  static void addMockRule(MockRule rule) =>
+      _ensureRuntime.mockService.addRule(rule);
+
+  /// Toggles an existing Mock / Chaos rule ON or OFF.
+  static void toggleMockRule(String ruleId) =>
+      _ensureRuntime.mockService.toggleRule(ruleId);
+
+  /// Removes a Mock / Chaos rule by [ruleId].
+  static void removeMockRule(String ruleId) =>
+      _ensureRuntime.mockService.removeRule(ruleId);
+
+  /// Disables all active Mock / Chaos rules without deleting them.
+  static void disableAllMockRules() => _ensureRuntime.mockService.disableAll();
+
+  /// Removes all Mock / Chaos rules.
+  static void clearMockRules() => _ensureRuntime.mockService.clear();
+
+  /// Opens a tracked WebSocket / Socket.IO session handle for effortless
+  /// `send()`, `receive()`, `error()`, `close()`, and `wrapStream()` capture.
+  static ApiInspectorWebSocketSession openWebSocketSession(
+    String url, {
+    String? connectionId,
+    Map<String, dynamic>? headers,
+  }) =>
+      _ensureRuntime.webSocketTracker.openSession(
+        url,
+        connectionId: connectionId,
+        headers: headers,
+      );
+
+  /// Records a new WebSocket connection and returns its `connectionId`.
+  static String trackWebSocketConnect(
+    String url, {
+    String? connectionId,
+    Map<String, dynamic>? headers,
+  }) =>
+      _ensureRuntime.webSocketTracker.recordConnect(
+        url,
+        connectionId: connectionId,
+        headers: headers,
+      );
+
+  /// Records an outgoing WebSocket / Socket.IO message frame.
+  static void trackWebSocketSend(
+    String connectionId,
+    dynamic payload, {
+    String? url,
+    String? eventName,
+  }) =>
+      _ensureRuntime.webSocketTracker.recordSend(
+        connectionId,
+        payload,
+        url: url,
+        eventName: eventName,
+      );
+
+  /// Records an incoming WebSocket / Socket.IO message frame.
+  static void trackWebSocketReceive(
+    String connectionId,
+    dynamic payload, {
+    String? url,
+    String? eventName,
+  }) =>
+      _ensureRuntime.webSocketTracker.recordReceive(
+        connectionId,
+        payload,
+        url: url,
+        eventName: eventName,
+      );
+
+  /// Records a WebSocket transport error.
+  static void trackWebSocketError(
+    String connectionId,
+    Object error, {
+    String? url,
+  }) =>
+      _ensureRuntime.webSocketTracker.recordError(
+        connectionId,
+        error,
+        url: url,
+      );
+
+  /// Records a WebSocket close event.
+  static void trackWebSocketClose(
+    String connectionId, {
+    int? code,
+    String? reason,
+    String? url,
+  }) =>
+      _ensureRuntime.webSocketTracker.recordClose(
+        connectionId,
+        code: code,
+        reason: reason,
+        url: url,
+      );
+
+  /// Clears stored WebSocket / real-time frame history.
+  static void clearWebSocketEvents() {
+    _ensureRuntime.webSocketTracker.clear();
+    _ensureRuntime.storage.clearWebSocketEvents();
+  }
+
+  /// Generates a ready-to-paste, sensitive-data-masked QA Bug Report
+  /// (Slack / Jira / GitHub / WhatsApp Markdown) for [event].
+  static String generateBugReport(ApiEvent event) =>
+      _ensureRuntime.eventManager.generateBugReport(event);
+
+  /// Exports captured history as a standard **HAR 1.2** JSON string
+  /// (importable in Chrome DevTools, Postman, and Charles Proxy).
+  static String exportHistoryAsHar({List<ApiEvent>? events}) =>
+      _ensureRuntime.eventManager.exportHistoryAsHar(events: events);
 
   /// Exports captured history as a pretty-printed, sensitive-data-masked JSON string.
   static String exportHistoryAsJson({bool includeConsoleLogs = false}) {

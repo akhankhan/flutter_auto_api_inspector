@@ -282,6 +282,72 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _simulateWebSocketTraffic() async {
+    setState(
+      () => _status = 'Streaming real-time WebSocket frames (Orders Socket)...',
+    );
+    final session = ApiInspector.openWebSocketSession(
+      'wss://realtime.demoshop.dev/ws/orders?token=secret_ws_tok',
+    );
+    session.send(
+      <String, dynamic>{
+        'event': 'subscribe:orders',
+        'channel': 'user_42',
+        'token': 'secret_ws_tok',
+      },
+      eventName: 'subscribe:orders',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    session.receive(
+      <String, dynamic>{
+        'event': 'order:updated',
+        'orderId': 'ORD-101',
+        'status': 'out_for_delivery',
+        'etaMinutes': 14,
+      },
+      eventName: 'order:updated',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    session.receive(
+      <String, dynamic>{
+        'event': 'chat:message',
+        'from': 'Courier Ali',
+        'text': 'Arriving at your gate in 5 mins!',
+      },
+      eventName: 'chat:message',
+    );
+    if (!mounted) return;
+    setState(
+      () => _status =
+          'Captured 4 WebSocket frames! Open Inspector > Sockets tab to inspect live real-time frames.',
+    );
+  }
+
+  Future<void> _simulateMockChaosDemo() async {
+    ApiInspector.addMockRule(
+      MockRule.forceStatus(
+        id: 'demo_chaos_401',
+        urlPattern: '/api/home',
+        statusCode: 401,
+        method: 'GET',
+        delay: const Duration(milliseconds: 250),
+        name: 'Chaos Demo: Force 401 on /api/home',
+      ),
+    );
+    setState(() =>
+        _status = 'Enabled Chaos 401 rule on /api/home & firing request...');
+    try {
+      await DemoApiService.instance.dio.get<dynamic>('/api/home');
+    } catch (_) {
+      // Expected 401 DioException simulated by Chaos Mode!
+    }
+    if (!mounted) return;
+    setState(
+      () => _status =
+          'Chaos 401 triggered without backend! Open Inspector > Mocks tab to toggle/disable, or open the request for 1-tap Bug Report.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -344,6 +410,18 @@ class _HomeScreenState extends State<HomeScreen> {
             onPressed: _runGraphQlAndDiffDemo,
             icon: const Icon(Icons.hub_outlined),
             label: const Text('GraphQL Operations + Response Diff Demo'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: _simulateMockChaosDemo,
+            icon: const Icon(Icons.science_outlined),
+            label: const Text('API Mocking & Chaos Mode Demo (Force 401)'),
+          ),
+          const SizedBox(height: 8),
+          FilledButton.tonalIcon(
+            onPressed: _simulateWebSocketTraffic,
+            icon: const Icon(Icons.cable_rounded),
+            label: const Text('Stream Real-Time WebSocket Traffic Demo'),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(

@@ -4,7 +4,9 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../models/api_error.dart';
 import '../models/api_request.dart';
+import '../models/mock_rule.dart';
 import '../services/api_event_manager.dart';
 
 /// [http.BaseClient] wrapper that intercepts `package:http` requests, responses,
@@ -26,6 +28,7 @@ class ApiInspectorHttpClient extends http.BaseClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     String? eventId;
+    MockRule? matchedMock;
     final callerStack = StackTrace.current;
 
     try {
@@ -62,6 +65,20 @@ class ApiInspectorHttpClient extends http.BaseClient {
         requestBody = '<Streamed request body>';
       }
 
+      matchedMock = _eventManager.matchMockRule(
+        url: request.url.toString(),
+        method: request.method,
+      );
+      final mockInfo = matchedMock != null
+          ? MockMatchInfo(
+              ruleId: matchedMock.id,
+              ruleName: matchedMock.name,
+              mode: matchedMock.mode,
+              summaryBadge: matchedMock.summaryBadge,
+              injectedDelay: matchedMock.delay,
+            )
+          : null;
+
       eventId = _eventManager.recordRequestStart(
         url: request.url.toString(),
         method: request.method,
@@ -73,11 +90,57 @@ class ApiInspectorHttpClient extends http.BaseClient {
         isMultipart: isMultipart,
         files: files,
         clientType: 'http',
+        mockInfo: mockInfo,
         clientAdapter: this,
         sourceStackTrace: callerStack,
       );
     } catch (_) {
       // Never fail outgoing requests due to inspector capture errors.
+    }
+
+    if (matchedMock != null) {
+      if (matchedMock.delay > Duration.zero) {
+        await Future<void>.delayed(matchedMock.delay);
+      }
+      if (matchedMock.mode == MockRuleMode.forceOffline) {
+        final err = http.ClientException(
+          matchedMock.offlineErrorMessage,
+          request.url,
+        );
+        _eventManager.recordError(
+          eventId: eventId,
+          error: err,
+          category: ApiErrorCategory.networkUnavailable,
+          message: matchedMock.offlineErrorMessage,
+        );
+        throw err;
+      }
+      if (matchedMock.mode == MockRuleMode.customResponse) {
+        final bodyString = matchedMock.responseBody == null
+            ? ''
+            : (matchedMock.responseBody is String
+                ? matchedMock.responseBody as String
+                : jsonEncode(matchedMock.responseBody));
+        final bodyBytes = utf8.encode(bodyString);
+        final headers = Map<String, String>.from(matchedMock.responseHeaders);
+        _eventManager.recordResponse(
+          eventId: eventId,
+          statusCode: matchedMock.statusCode,
+          statusMessage: 'Mocked',
+          headers: headers,
+          body: matchedMock.responseBody,
+          contentType: _lookupHeader(headers, 'content-type'),
+          sizeBytes: bodyBytes.length,
+        );
+        return http.StreamedResponse(
+          Stream<List<int>>.value(bodyBytes),
+          matchedMock.statusCode,
+          contentLength: bodyBytes.length,
+          request: request,
+          headers: headers,
+          reasonPhrase: 'Mocked',
+        );
+      }
     }
 
     final http.StreamedResponse response;

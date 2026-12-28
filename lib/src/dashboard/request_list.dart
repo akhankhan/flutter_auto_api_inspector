@@ -224,6 +224,36 @@ class InspectorRequestTile extends StatelessWidget {
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: <Widget>[
+                if (event.isMocked)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: p.purple.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(10),
+                      border:
+                          Border.all(color: p.purple.withValues(alpha: 0.55)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        Icon(
+                          Icons.science_outlined,
+                          size: 10.5,
+                          color: p.purple,
+                        ),
+                        const SizedBox(width: 3),
+                        Text(
+                          event.mockInfo!.summaryBadge,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: p.purple,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (event.isDuplicate)
                   Container(
                     padding: const EdgeInsets.symmetric(

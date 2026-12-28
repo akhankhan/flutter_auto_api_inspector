@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../models/mock_rule.dart';
 import '../models/replay_request.dart';
 
 /// Custom callback to derive a clean screen name from a Flutter [Route].
@@ -39,12 +40,15 @@ class ApiInspectorConfig {
     this.enableHttpOverrides = false,
     this.maxRequests = 500,
     this.maxConsoleLogs = 500,
+    this.maxWebSocketEvents = 500,
     this.maxBodyBytes = 256 * 1024,
     this.maxCollectionItems = 300,
     this.slowRequestThreshold = const Duration(milliseconds: 1000),
     this.enableDuplicateDetection = true,
     this.duplicateWindow = const Duration(seconds: 3),
     this.enableGraphQlDetection = true,
+    this.enableMocking = true,
+    this.initialMockRules = const <MockRule>[],
     this.enableRequestReplay = true,
     this.replayHandler,
     this.captureErrors = true,
@@ -173,6 +177,9 @@ class ApiInspectorConfig {
   /// Maximum number of log entries retained in the In-App Debug Console.
   final int maxConsoleLogs;
 
+  /// Maximum number of WebSocket / real-time frame events retained in memory.
+  final int maxWebSocketEvents;
+
   /// Maximum captured body size in bytes (default 256 KB). Payloads above this
   /// limit are safely truncated without failing or slowing down the request.
   final int maxBodyBytes;
@@ -199,6 +206,13 @@ class ApiInspectorConfig {
   /// and displays `query GetOrders` / `mutation UpdateProfile` instead of
   /// generic `POST /graphql` paths.
   final bool enableGraphQlDetection;
+
+  /// Enables In-App **API Mocking & Chaos Mode** (`401` / `500` / `Offline` /
+  /// `Delay` / `Custom JSON`). Always OFF when [enabled] is false.
+  final bool enableMocking;
+
+  /// Optional initial mock / chaos rules pre-loaded at initialization time.
+  final List<MockRule> initialMockRules;
 
   /// Enables 1-tap **Replay** and **Edit & Replay** (Mini Postman) inside the
   /// In-App Inspector Dashboard. Disabled automatically when [enabled] is false.
@@ -274,12 +288,15 @@ class ApiInspectorConfig {
     bool? enableHttpOverrides,
     int? maxRequests,
     int? maxConsoleLogs,
+    int? maxWebSocketEvents,
     int? maxBodyBytes,
     int? maxCollectionItems,
     Duration? slowRequestThreshold,
     bool? enableDuplicateDetection,
     Duration? duplicateWindow,
     bool? enableGraphQlDetection,
+    bool? enableMocking,
+    List<MockRule>? initialMockRules,
     bool? enableRequestReplay,
     CustomReplayHandler? replayHandler,
     bool? captureErrors,
@@ -318,6 +335,7 @@ class ApiInspectorConfig {
       enableHttpOverrides: enableHttpOverrides ?? this.enableHttpOverrides,
       maxRequests: maxRequests ?? this.maxRequests,
       maxConsoleLogs: maxConsoleLogs ?? this.maxConsoleLogs,
+      maxWebSocketEvents: maxWebSocketEvents ?? this.maxWebSocketEvents,
       maxBodyBytes: maxBodyBytes ?? this.maxBodyBytes,
       maxCollectionItems: maxCollectionItems ?? this.maxCollectionItems,
       slowRequestThreshold: slowRequestThreshold ?? this.slowRequestThreshold,
@@ -326,6 +344,8 @@ class ApiInspectorConfig {
       duplicateWindow: duplicateWindow ?? this.duplicateWindow,
       enableGraphQlDetection:
           enableGraphQlDetection ?? this.enableGraphQlDetection,
+      enableMocking: enableMocking ?? this.enableMocking,
+      initialMockRules: initialMockRules ?? this.initialMockRules,
       enableRequestReplay: enableRequestReplay ?? this.enableRequestReplay,
       replayHandler: replayHandler ?? this.replayHandler,
       captureErrors: captureErrors ?? this.captureErrors,

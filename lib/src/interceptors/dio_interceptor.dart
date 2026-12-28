@@ -1,7 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 
 import '../models/api_error.dart';
 import '../models/api_request.dart';
+import '../models/mock_rule.dart';
 import '../services/api_event_manager.dart';
 import '../utils/json_formatter.dart';
 
@@ -79,6 +83,20 @@ class ApiInspectorDioInterceptor extends Interceptor {
       // ignore: invalid_use_of_internal_member
       final dioSourceStack = options.sourceStackTrace;
 
+      final matchedMock = _eventManager.matchMockRule(
+        url: options.uri.toString(),
+        method: options.method,
+      );
+      final mockInfo = matchedMock != null
+          ? MockMatchInfo(
+              ruleId: matchedMock.id,
+              ruleName: matchedMock.name,
+              mode: matchedMock.mode,
+              summaryBadge: matchedMock.summaryBadge,
+              injectedDelay: matchedMock.delay,
+            )
+          : null;
+
       final eventId = _eventManager.recordRequestStart(
         url: options.uri.toString(),
         method: options.method,
@@ -92,6 +110,7 @@ class ApiInspectorDioInterceptor extends Interceptor {
         screenNameOverride: screenOverride,
         callerOverride: callerOverride,
         replayedFromEventId: replayedFromEventId,
+        mockInfo: mockInfo,
         clientAdapter: _dioRef?.target,
         sourceStackTrace: dioSourceStack,
         fallbackStackTrace: StackTrace.current,
@@ -100,11 +119,145 @@ class ApiInspectorDioInterceptor extends Interceptor {
       if (eventId != null) {
         options.extra[eventIdExtraKey] = eventId;
       }
+
+      if (matchedMock != null) {
+        unawaited(
+          _applyMockRule(
+            options: options,
+            handler: handler,
+            rule: matchedMock,
+            eventId: eventId,
+          ),
+        );
+        return;
+      }
     } catch (_) {
       // Never interfere with the original request.
     }
 
     handler.next(options);
+  }
+
+  Future<void> _applyMockRule({
+    required RequestOptions options,
+    required RequestInterceptorHandler handler,
+    required MockRule rule,
+    required String? eventId,
+  }) async {
+    try {
+      if (rule.delay > Duration.zero) {
+        await Future<void>.delayed(rule.delay);
+      }
+
+      if (rule.mode == MockRuleMode.delayOnly) {
+        handler.next(options);
+        return;
+      }
+
+      if (rule.mode == MockRuleMode.forceOffline) {
+        final dioErr = DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionError,
+          message: rule.offlineErrorMessage,
+        );
+        _eventManager.recordError(
+          eventId: eventId,
+          error: dioErr,
+          category: ApiErrorCategory.networkUnavailable,
+          message: rule.offlineErrorMessage,
+        );
+        handler.reject(dioErr);
+        return;
+      }
+
+      // MockRuleMode.customResponse
+      dynamic bodyData = rule.responseBody;
+      if (bodyData is String) {
+        final trimmed = bodyData.trim();
+        if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+          try {
+            bodyData = jsonDecode(trimmed);
+          } catch (_) {}
+        }
+      }
+
+      final headersMap = <String, List<String>>{};
+      rule.responseHeaders.forEach((k, v) {
+        headersMap[k] = <String>[v];
+      });
+      final statusMsg = _reasonPhrase(rule.statusCode);
+      final response = Response<dynamic>(
+        requestOptions: options,
+        statusCode: rule.statusCode,
+        statusMessage: statusMsg,
+        data: bodyData,
+        headers: Headers.fromMap(headersMap),
+      );
+
+      final isValidStatus = options.validateStatus(rule.statusCode);
+      if (!isValidStatus) {
+        final dioErr = DioException.badResponse(
+          statusCode: rule.statusCode,
+          requestOptions: options,
+          response: response,
+        );
+        _eventManager.recordError(
+          eventId: eventId,
+          error: dioErr,
+          category: ApiErrorData.classifyStatusCode(rule.statusCode),
+          message: 'HTTP ${rule.statusCode} $statusMsg'.trim(),
+          statusCode: rule.statusCode,
+          statusMessage: statusMsg,
+          responseHeaders: rule.responseHeaders,
+          responseBody: bodyData,
+          responseSizeBytes: JsonFormatter.estimateByteSize(bodyData),
+        );
+        handler.reject(dioErr);
+        return;
+      }
+
+      _eventManager.recordResponse(
+        eventId: eventId,
+        statusCode: rule.statusCode,
+        statusMessage: statusMsg,
+        headers: rule.responseHeaders,
+        body: bodyData,
+        contentType: rule.responseHeaders['content-type'],
+        sizeBytes: JsonFormatter.estimateByteSize(bodyData),
+      );
+      handler.resolve(response);
+    } catch (_) {
+      handler.next(options);
+    }
+  }
+
+  static String _reasonPhrase(int code) {
+    switch (code) {
+      case 200:
+        return 'OK';
+      case 201:
+        return 'Created';
+      case 204:
+        return 'No Content';
+      case 400:
+        return 'Bad Request';
+      case 401:
+        return 'Unauthorized';
+      case 403:
+        return 'Forbidden';
+      case 404:
+        return 'Not Found';
+      case 429:
+        return 'Too Many Requests';
+      case 500:
+        return 'Internal Server Error';
+      case 502:
+        return 'Bad Gateway';
+      case 503:
+        return 'Service Unavailable';
+      default:
+        return '';
+    }
   }
 
   @override

@@ -8,6 +8,9 @@ enum InspectorTab {
   dashboard,
   allRequests,
   screens,
+  timeline,
+  sockets,
+  mocks,
   failed,
   slow,
   console,
@@ -23,6 +26,12 @@ extension InspectorTabX on InspectorTab {
         return 'Requests';
       case InspectorTab.screens:
         return 'Screens';
+      case InspectorTab.timeline:
+        return 'Timeline';
+      case InspectorTab.sockets:
+        return 'Sockets';
+      case InspectorTab.mocks:
+        return 'Mocks';
       case InspectorTab.failed:
         return 'Failed';
       case InspectorTab.slow:

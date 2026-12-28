@@ -3,12 +3,19 @@
 [![pub package](https://img.shields.io/pub/v/flutter_auto_api_inspector.svg)](https://pub.dev/packages/flutter_auto_api_inspector)
 [![pub points](https://img.shields.io/pub/points/flutter_auto_api_inspector)](https://pub.dev/packages/flutter_auto_api_inspector/score)
 [![likes](https://img.shields.io/pub/likes/flutter_auto_api_inspector)](https://pub.dev/packages/flutter_auto_api_inspector/score)
+[![Live Demo](https://img.shields.io/badge/Live%20Web%20Demo-Try%20in%20Browser-2563EB?logo=flutter&logoColor=white)](https://akhankhan.github.io/flutter_auto_api_inspector/)
 [![CI](https://github.com/akhankhan/flutter_auto_api_inspector/actions/workflows/ci.yml/badge.svg)](https://github.com/akhankhan/flutter_auto_api_inspector/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
 **One Package. Complete API Visibility.**
 
-`flutter_auto_api_inspector` is a lightweight, zero-jank Dart/Flutter network debugging toolkit that automatically monitors HTTP API requests, **groups them by the Flutter screen that triggered them** (including prefetched calls!), masks sensitive credentials, prints structured Debug Console logs, and provides a responsive **In-App API Inspector + Debug Console** across **Android, iOS, Web, and Desktop**.
+`flutter_auto_api_inspector` is a zero-jank, **all-in-one Flutter Network & Real-Time Debugging Suite** across **Android, iOS, Web, and Desktop** — combining automatic **Screen + Controller (`file:line`) origin tracking**, **API Mocking & Chaos Mode**, **Duplicate Call Detection**, **1-Tap Request Replay / Edit (Mini Postman)**, **Response Diff Viewer**, **GraphQL Smart Parsing**, **Network Waterfall Timeline**, **WebSocket Inspector**, **QA Bug Report & HAR 1.2 Export**, and a **Live In-App Debug Console** with **zero extra runtime dependencies**.
+
+<p align="center">
+  <a href="https://akhankhan.github.io/flutter_auto_api_inspector/">
+    <strong>🚀 Try the Interactive Live Web Demo in Your Browser →</strong>
+  </a>
+</p>
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/akhankhan/flutter_auto_api_inspector/main/doc/screenshots/mobile_emulators_demo.gif" alt="Android 17 Emulator and iPhone 17 Pro Simulator Live Walkthrough" width="100%" />
@@ -38,8 +45,36 @@
 
 ---
 
+## Why `flutter_auto_api_inspector`? (Feature Comparison)
+
+| Feature | `flutter_auto_api_inspector` | Alice | Chucker Flutter | Talker |
+| --- | :---: | :---: | :---: | :---: |
+| **Screen-Wise Grouping + Smart Prefetch Badges** | ✅ | ❌ | ❌ | ❌ |
+| **Auto Controller + UI Caller Chain (`file:line`)** | ✅ | ❌ | ❌ | ❌ |
+| **Duplicate / Redundant Call Detector (`2x Duplicate`)** | ✅ | ❌ | ❌ | ❌ |
+| **1-Tap Request Replay & Edit (Mini Postman)** | ✅ | ❌ | ❌ | ❌ |
+| **API Mocking & Chaos Mode (`401 / 500 / Offline / Delay`)** | ✅ | ❌ | ❌ | ❌ |
+| **Response Diff Viewer (Compare 2 Calls)** | ✅ | ❌ | ❌ | ❌ |
+| **GraphQL Smart Detection (`operationName` + Errors)** | ✅ | ❌ | ❌ | ❌ |
+| **Network Waterfall Timeline** | ✅ | ❌ | ❌ | ❌ |
+| **WebSocket / Real-Time Traffic Tab** | ✅ | ❌ | ❌ | ❌ |
+| **1-Tap QA Bug Report + Standard HAR 1.2 Export** | ✅ | ❌ | Share only | Logs only |
+| **Virtualized 60–120 FPS JSON Tree + Auto Masking** | ✅ | Basic | Basic | Basic |
+| **Web & Desktop Docked Side-Panel + Mobile Full-Screen** | ✅ | Mobile | Mobile | Both |
+| **Dio + `package:http` + `dart:io` Support** | ✅ | ✅ | ✅ | Dio only |
+
+---
+
 ## Key Features
 
+- **API Mocking & Chaos Mode (`v1.5.0`)**:
+  - Test `401` token refresh, `500` server errors, `404` states, `+3s` slow loading shimmers, offline mode, or custom mock JSON responses directly inside your running app — works across both **Dio** and **`package:http`**, with 1-tap **`Mock`** presets and an active banner with **Disable All** (100% OFF in release builds).
+- **1-Tap QA Bug Report & HAR 1.2 Export (`v1.5.0`)**:
+  - Tap **`Bug Report`** in Request Details to copy a sensitive-masked Markdown report (Screen + Controller `file:line` + Status + Error + Request/Response + cURL) ready for Slack, Jira, GitHub, or WhatsApp — or tap **`Export HAR 1.2`** in Settings to open full sessions in Chrome DevTools, Postman, or Charles Proxy.
+- **Network Waterfall Timeline (`v1.5.0`)**:
+  - Visualize parallel vs sequential API calls on a chronological Gantt timeline with per-screen filtering, total load span, and max concurrency metrics.
+- **WebSocket / Real-Time Traffic Inspector (`v1.5.0`)**:
+  - Inspect `CONNECTED`, `↑ SENT`, `↓ RECEIVED`, `ERROR`, and `CLOSED` frames in the dedicated **`Sockets`** tab via `ApiInspector.openWebSocketSession(url)` or `wrapStream()` — with automatic token masking and expandable JSON payloads.
 - **Response Diff Viewer — Compare 2 Calls (`v1.4.0`)**:
   - Tap **`Diff`** in Request Details to automatically compare two calls of the **same endpoint or GraphQL operation** (or swap/pick any two captured requests).
   - Color-highlights every **Added (`+`)**, **Removed (`-`)**, and **Changed (`~`)** JSON field alongside status, latency, and payload size deltas, live search, a **Changes Only** filter, and 1-tap **Copy Diff**.
@@ -187,6 +222,28 @@ ApiInspector.setCurrentScreen('OrdersTab');
 final shellObserver = ApiInspector.createNavigatorObserver(
   navigatorName: 'OrdersShell',
 );
+```
+
+### 7. Optional: API Mocking / Chaos Mode, WebSockets & Exports
+
+```dart
+// Force a 401 Unauthorized on /api/orders to test token refresh immediately:
+ApiInspector.addMockRule(
+  MockRule.forceStatus(
+    id: 'test_401',
+    urlPattern: '/api/orders',
+    statusCode: 401,
+  ),
+);
+
+// Track real-time WebSocket or Socket.IO frames in the Sockets tab:
+final ws = ApiInspector.openWebSocketSession('wss://api.example.com/ws');
+ws.send({'event': 'subscribe', 'channel': 'orders'});
+ws.receive({'event': 'order:updated', 'status': 'shipped'});
+
+// Generate a 1-tap QA Bug Report or Chrome/Postman HAR 1.2 archive:
+final bugMarkdown = ApiInspector.generateBugReport(ApiInspector.events.first);
+final har12Json = ApiInspector.exportHistoryAsHar();
 ```
 
 ---

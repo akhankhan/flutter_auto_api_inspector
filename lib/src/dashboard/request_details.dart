@@ -8,10 +8,12 @@ import '../core/api_inspector.dart';
 import '../models/api_error.dart';
 import '../models/api_event.dart';
 import '../models/graphql_info.dart';
+import '../models/mock_rule.dart';
 import '../models/replay_request.dart';
 import '../utils/duration_formatter.dart';
 import '../utils/json_formatter.dart';
 import 'inspector_theme.dart';
+import 'mock_rules_panel.dart';
 import 'request_replay_editor.dart';
 import 'response_diff_viewer.dart';
 import 'response_viewer.dart';
@@ -134,6 +136,19 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
     );
   }
 
+  Future<void> _openMockRuleCreator() async {
+    final created = await Navigator.of(context).push<MockRule>(
+      MaterialPageRoute<MockRule>(
+        builder: (_) => InspectorMockRuleEditor(
+          palette: widget.palette,
+          seedEvent: widget.event,
+        ),
+      ),
+    );
+    if (!mounted || created == null) return;
+    _showTransientFeedback('Mock Active');
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.palette;
@@ -194,6 +209,14 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
                       color: isSlow ? p.warning : p.textMuted,
                       icon: isSlow ? Icons.speed : null,
                     ),
+                    if (event.isMocked) ...<Widget>[
+                      const SizedBox(width: 6),
+                      _Badge(
+                        text: event.mockInfo!.summaryBadge,
+                        color: p.purple,
+                        icon: Icons.science_outlined,
+                      ),
+                    ],
                     if (event.isDuplicate) ...<Widget>[
                       const SizedBox(width: 6),
                       _Badge(
@@ -277,6 +300,31 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
                       label: 'Diff',
                       palette: p,
                       onTap: _openResponseDiff,
+                    ),
+                    const SizedBox(width: 5),
+                    if (ApiInspector.config.enableMocking) ...<Widget>[
+                      _ActionChip(
+                        icon: Icons.science_outlined,
+                        label: _feedbackLabel == 'Mock Active'
+                            ? 'Mock Active'
+                            : 'Mock',
+                        palette: p,
+                        onTap: _openMockRuleCreator,
+                      ),
+                      const SizedBox(width: 5),
+                    ],
+                    _ActionChip(
+                      icon: _feedbackLabel == 'Report'
+                          ? Icons.check
+                          : Icons.bug_report_outlined,
+                      label: _feedbackLabel == 'Report'
+                          ? 'Copied Report'
+                          : 'Bug Report',
+                      palette: p,
+                      onTap: () => _copyWithFeedback(
+                        ApiInspector.generateBugReport(event),
+                        'Report',
+                      ),
                     ),
                     const SizedBox(width: 5),
                     _ActionChip(
@@ -508,6 +556,45 @@ class _InspectorRequestDetailsState extends State<InspectorRequestDetails>
                         const SizedBox(height: 4),
                         SelectableText(
                           event.error!.message,
+                          style: TextStyle(color: p.textPrimary, fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (event.isMocked) ...<Widget>[
+            Container(
+              padding: const EdgeInsets.all(11),
+              margin: const EdgeInsets.only(bottom: 12),
+              decoration: BoxDecoration(
+                color: p.purple.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: p.purple.withValues(alpha: 0.45)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Icon(Icons.science_outlined, color: p.purple, size: 17),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          'MOCK / CHAOS RULE APPLIED (${event.mockInfo!.summaryBadge})',
+                          style: TextStyle(
+                            color: p.purple,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 11,
+                            letterSpacing: 0.4,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          event.mockInfo!.ruleName,
                           style: TextStyle(color: p.textPrimary, fontSize: 12),
                         ),
                       ],

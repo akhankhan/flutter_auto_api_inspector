@@ -10,13 +10,17 @@ import '../models/api_request.dart';
 import '../models/api_response.dart';
 import '../models/duplicate_info.dart';
 import '../models/graphql_info.dart';
+import '../models/mock_rule.dart';
 import '../models/replay_request.dart';
 import '../tracking/caller_resolver.dart';
 import '../tracking/duplicate_detector.dart';
 import '../tracking/graphql_parser.dart';
 import '../tracking/screen_resolver.dart';
 import '../tracking/screen_tracker.dart';
+import '../utils/bug_report_generator.dart';
+import '../utils/har_exporter.dart';
 import '../utils/platform_utils.dart';
+import 'mock_interceptor_service.dart';
 import 'performance_monitor.dart';
 import 'request_storage.dart';
 import 'sensitive_data_filter.dart';
@@ -33,6 +37,7 @@ class ApiEventManager {
     required this.screenTracker,
     required this.storage,
     required this.consoleLogger,
+    this.mockService,
     this.onReplaySnapshotCaptured,
   })  : _config = config,
         _filter = SensitiveDataFilter(config);
@@ -43,6 +48,16 @@ class ApiEventManager {
   final ScreenTracker screenTracker;
   final RequestStorage storage;
   final ConsoleLogger consoleLogger;
+
+  /// Optional In-App API Mocking & Chaos Mode registry.
+  MockInterceptorService? mockService;
+
+  /// Returns the first enabled [MockRule] matching [url] and [method], or
+  /// `null` when mocking is disabled or no rule matches.
+  MockRule? matchMockRule({required String url, required String method}) {
+    if (!_config.enabled || !_config.enableMocking) return null;
+    return mockService?.match(url: url, method: method);
+  }
 
   /// Optional internal hook invoked whenever a request starts so the
   /// [RequestReplayService] can retain a bounded, in-memory-only replay snapshot.
@@ -99,6 +114,7 @@ class ApiEventManager {
     String? screenNameOverride,
     String? callerOverride,
     String? replayedFromEventId,
+    MockMatchInfo? mockInfo,
     Object? clientAdapter,
     StackTrace? sourceStackTrace,
     StackTrace? fallbackStackTrace,
@@ -261,6 +277,7 @@ class ApiEventManager {
         duplicateSignature: duplicateSignature,
         replayedFromEventId: isManualReplay ? resolvedReplayedFrom : null,
         graphQl: graphQlInfo,
+        mockInfo: mockInfo,
         request: requestData,
         timestamp: startedAt,
         status: ApiEventStatus.pending,
@@ -473,6 +490,20 @@ class ApiEventManager {
   String exportEventAsJson(ApiEvent event) {
     final maskedPayload = _filter.maskExportPayload(event.toJson());
     return const JsonEncoder.withIndent('  ').convert(maskedPayload);
+  }
+
+  /// Generates a ready-to-paste, sensitive-data-masked QA Bug Report
+  /// (Slack / Jira / GitHub / WhatsApp Markdown) for [event].
+  String generateBugReport(ApiEvent event) =>
+      BugReportGenerator.generate(event);
+
+  /// Exports captured history as a standard **HAR 1.2** JSON string
+  /// (compatible with Chrome DevTools, Postman, and Charles Proxy).
+  String exportHistoryAsHar({List<ApiEvent>? events}) {
+    final list = events ?? storage.events;
+    final rawHar = HarExporter.buildHarMap(list);
+    final masked = _filter.maskExportPayload(rawHar);
+    return const JsonEncoder.withIndent('  ').convert(masked);
   }
 
   static String? _findHeader(Map<String, dynamic> headers, String lowerName) {

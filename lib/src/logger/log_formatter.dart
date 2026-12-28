@@ -41,6 +41,12 @@ class LogFormatter {
     if (event.isGraphQl) {
       buffer.writeln('$accent[GRAPHQL]$reset ${event.graphQl!.displayTitle}');
     }
+    if (event.isMocked) {
+      final warn = c ? _yellow : '';
+      buffer.writeln(
+        '$warn[MOCK / CHAOS]$reset ${event.mockInfo!.summaryBadge} (${event.mockInfo!.ruleName})',
+      );
+    }
     if (event.isDuplicate) {
       final dup = event.duplicateInfo!;
       final warn = c ? _yellow : '';
@@ -117,6 +123,12 @@ class LogFormatter {
           '${c ? _yellow : ''}[GRAPHQL ERRORS]$reset ${gql.graphQlErrors.join(' | ')}',
         );
       }
+    }
+    if (event.isMocked) {
+      final warn = c ? _yellow : '';
+      buffer.writeln(
+        '$warn[MOCK / CHAOS]$reset ${event.mockInfo!.summaryBadge} (${event.mockInfo!.ruleName})',
+      );
     }
     if (event.isDuplicate) {
       final dup = event.duplicateInfo!;

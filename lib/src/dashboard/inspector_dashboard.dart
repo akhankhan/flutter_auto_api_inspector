@@ -12,8 +12,11 @@ import '../utils/platform_utils.dart';
 import 'console_viewer.dart';
 import 'filter_panel.dart';
 import 'inspector_theme.dart';
+import 'mock_rules_panel.dart';
 import 'request_details.dart';
 import 'request_list.dart';
+import 'waterfall_timeline.dart';
+import 'websocket_viewer.dart';
 
 /// Complete responsive In-App API Inspector Dashboard.
 ///
@@ -40,6 +43,7 @@ class InspectorDashboard extends StatefulWidget {
 class _InspectorDashboardState extends State<InspectorDashboard> {
   String? _exportedJsonPreview;
   bool _exportCopied = false;
+  bool _harCopied = false;
 
   late final Listenable _combinedListenable;
 
@@ -48,6 +52,8 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
     super.initState();
     _combinedListenable = Listenable.merge(<Listenable>[
       ApiInspector.storage,
+      ApiInspector.storage.webSocketNotifier,
+      ApiInspector.mockService,
       ApiInspector.controller,
       ApiInspector.isPausedNotifier,
       ApiInspector.screenTracker.currentScreenNotifier,
@@ -63,10 +69,27 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
     setState(() {
       _exportedJsonPreview = json;
       _exportCopied = true;
+      _harCopied = false;
     });
     Future<void>.delayed(const Duration(seconds: 3), () {
       if (mounted) {
         setState(() => _exportCopied = false);
+      }
+    });
+  }
+
+  Future<void> _exportHar() async {
+    final har = ApiInspector.exportHistoryAsHar();
+    await Clipboard.setData(ClipboardData(text: har));
+    if (!mounted) return;
+    setState(() {
+      _exportedJsonPreview = har;
+      _harCopied = true;
+      _exportCopied = false;
+    });
+    Future<void>.delayed(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() => _harCopied = false);
       }
     });
   }
@@ -140,6 +163,54 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                                 ),
                                 onPressed: ApiInspector.resume,
                                 child: const Text('Resume'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (ApiInspector.mockService.hasActiveRules)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 5,
+                          ),
+                          color: p.purple.withValues(alpha: 0.16),
+                          child: Row(
+                            children: <Widget>[
+                              Icon(
+                                Icons.science_outlined,
+                                size: 15,
+                                color: p.purple,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  '${ApiInspector.mockService.activeRuleCount} Mock / Chaos rule${ApiInspector.mockService.activeRuleCount == 1 ? '' : 's'} active',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: p.purple,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  foregroundColor: p.purple,
+                                ),
+                                onPressed: () =>
+                                    controller.selectTab(InspectorTab.mocks),
+                                child: const Text('Manage'),
+                              ),
+                              TextButton(
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  foregroundColor: p.warning,
+                                ),
+                                onPressed: ApiInspector.disableAllMockRules,
+                                child: const Text('Disable All'),
                               ),
                             ],
                           ),
@@ -557,6 +628,34 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
           selectedEvent: selectedEvent,
           slowThreshold: slowThreshold,
         );
+      case InspectorTab.timeline:
+        return _buildMasterDetail(
+          isWide: isWide,
+          p: p,
+          selectedEvent: selectedEvent,
+          slowThreshold: slowThreshold,
+          controller: controller,
+          master: InspectorWaterfallTimeline(
+            events: events,
+            availableScreens: ApiInspector.storage.screenNames,
+            palette: p,
+            slowThreshold: slowThreshold,
+            selectedEventId: selectedEvent?.id,
+            onSelect: (e) => controller.selectEvent(e.id),
+          ),
+        );
+      case InspectorTab.sockets:
+        return ListenableBuilder(
+          listenable: ApiInspector.storage.webSocketNotifier,
+          builder: (context, _) => InspectorWebSocketViewer(
+            events: ApiInspector.webSocketEvents,
+            urls: ApiInspector.storage.webSocketUrls,
+            palette: p,
+            onClear: ApiInspector.clearWebSocketEvents,
+          ),
+        );
+      case InspectorTab.mocks:
+        return InspectorMockRulesPanel(palette: p);
       case InspectorTab.failed:
         final failed = events
             .where((e) => e.isError || e.isCancelled)
@@ -1408,6 +1507,17 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
             ),
             SwitchListTile(
               dense: true,
+              title: const Text('Enable API Mocking & Chaos Mode'),
+              subtitle: const Text(
+                'Allow active mock/chaos rules to intercept Dio & http calls',
+              ),
+              value: config.enableMocking,
+              onChanged: (val) => ApiInspector.updateConfig(
+                config.copyWith(enableMocking: val),
+              ),
+            ),
+            SwitchListTile(
+              dense: true,
               title: const Text('Enable Request Replay & Editor'),
               subtitle: const Text(
                 'Show 1-tap Replay and Edit & Replay (Mini Postman) actions',
@@ -1548,6 +1658,16 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
                     ),
                   ),
                   OutlinedButton.icon(
+                    onPressed: _exportHar,
+                    icon: Icon(
+                      _harCopied ? Icons.check : Icons.archive_outlined,
+                      size: 16,
+                    ),
+                    label: Text(
+                      _harCopied ? 'HAR 1.2 Copied!' : 'Export HAR 1.2',
+                    ),
+                  ),
+                  OutlinedButton.icon(
                     onPressed: () => _exportJson(includeConsole: true),
                     icon: const Icon(Icons.terminal, size: 16),
                     label: const Text('Export + Console'),
@@ -1598,6 +1718,12 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
         return Icons.list_alt_rounded;
       case InspectorTab.screens:
         return Icons.layers_outlined;
+      case InspectorTab.timeline:
+        return Icons.view_timeline_outlined;
+      case InspectorTab.sockets:
+        return Icons.cable_rounded;
+      case InspectorTab.mocks:
+        return Icons.science_outlined;
       case InspectorTab.failed:
         return Icons.error_outline;
       case InspectorTab.slow:
@@ -1623,6 +1749,14 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
         return metrics.screenMetrics.isNotEmpty
             ? '${metrics.screenMetrics.length}'
             : null;
+      case InspectorTab.timeline:
+        return null;
+      case InspectorTab.sockets:
+        final wsCount = ApiInspector.storage.webSocketEventCount;
+        return wsCount > 0 ? '$wsCount' : null;
+      case InspectorTab.mocks:
+        final activeMocks = ApiInspector.mockService.activeRuleCount;
+        return activeMocks > 0 ? '$activeMocks' : null;
       case InspectorTab.failed:
         return metrics.failed > 0 ? '${metrics.failed}' : null;
       case InspectorTab.slow:
@@ -1641,7 +1775,9 @@ class _InspectorDashboardState extends State<InspectorDashboard> {
       case InspectorTab.slow:
         return p.warning;
       case InspectorTab.screens:
+      case InspectorTab.mocks:
         return p.purple;
+      case InspectorTab.sockets:
       case InspectorTab.console:
         return p.teal;
       default:

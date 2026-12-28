@@ -7,6 +7,7 @@ import 'api_response.dart';
 import 'caller_info.dart';
 import 'duplicate_info.dart';
 import 'graphql_info.dart';
+import 'mock_rule.dart';
 
 /// Lifecycle status of a single tracked API request.
 enum ApiEventStatus {
@@ -60,6 +61,7 @@ class ApiEvent {
     this.duplicateSignature,
     this.replayedFromEventId,
     this.graphQl,
+    this.mockInfo,
     this.response,
     this.error,
     this.duration,
@@ -98,6 +100,10 @@ class ApiEvent {
   /// Parsed GraphQL operation metadata (`operationType`, `operationName`,
   /// variables, batched operations, and response errors) when detected.
   final GraphQlOperationInfo? graphQl;
+
+  /// Populated when this request was intercepted by an active API Mocking or
+  /// Chaos Testing rule.
+  final MockMatchInfo? mockInfo;
 
   /// Outgoing request data.
   final ApiRequestData request;
@@ -152,6 +158,9 @@ class ApiEvent {
   /// True when this request was detected as a GraphQL operation.
   bool get isGraphQl => graphQl != null;
 
+  /// True when this request was intercepted by an active Mock / Chaos rule.
+  bool get isMocked => mockInfo != null;
+
   /// Primary display label shown in request lists and alerts:
   /// returns `query GetOrders` / `mutation UpdateProfile` for GraphQL calls,
   /// or the normalized URI path for REST calls.
@@ -190,6 +199,7 @@ class ApiEvent {
     String? duplicateSignature,
     String? replayedFromEventId,
     GraphQlOperationInfo? graphQl,
+    MockMatchInfo? mockInfo,
     ApiRequestData? request,
     ApiResponseData? response,
     ApiErrorData? error,
@@ -208,6 +218,7 @@ class ApiEvent {
       duplicateSignature: duplicateSignature ?? this.duplicateSignature,
       replayedFromEventId: replayedFromEventId ?? this.replayedFromEventId,
       graphQl: graphQl ?? this.graphQl,
+      mockInfo: mockInfo ?? this.mockInfo,
       request: request ?? this.request,
       response: response ?? this.response,
       error: error ?? this.error,
@@ -230,6 +241,7 @@ class ApiEvent {
         if (replayedFromEventId != null)
           'replayedFromEventId': replayedFromEventId,
         if (graphQl != null) 'graphql': graphQl!.toJson(),
+        if (mockInfo != null) 'mock': mockInfo!.toJson(),
         'status': status.name,
         'timestamp': timestamp.toIso8601String(),
         if (duration != null) 'durationMs': duration!.inMilliseconds,
